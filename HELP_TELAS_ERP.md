@@ -362,6 +362,7 @@ regra de cada linha.
 | [VSEC0100](#vsec0100--troca-de-senha) | Troca de Senha | Solicitar a troca da própria senha, acompanhar a aprovação e definir a nova senha; o administrador aprova ou rejeita as solicitações da empresa. |
 | [VAPR0100](#vapr0100--aprovações) | Aprovações | Solicitações por alçada (crédito do pedido, política comercial do orçamento) e políticas de aprovação. |
 | [VADM0200](#vadm0200--perfis-de-acesso) | Perfis de Acesso | Perfis da empresa com permissão por módulo e ação, e os perfis de cada usuário. |
+| [VADM0300](#vadm0300--espaço-para-arquivos) | Espaço para Arquivos | Quanto a empresa usa de espaço com desenhos, modelos 3D e PDFs, o que mais ocupa e a liberação de arquivos de revisões antigas. |
 
 ---
 
@@ -3044,6 +3045,9 @@ formulários, planos de inspeção e especificações.
 1. Cadastre o documento: código, título, tipo e, se for o caso, item e área.
 2. Crie o **rascunho** da revisão: o que muda, texto e/ou arquivo (até 10 MB).
 3. **Aprovar:** o rascunho vira **vigente** e a anterior fica **obsoleta**.
+   Os arquivos de uma revisão obsoleta podem ser removidos para liberar espaço
+   na VADM0300. A revisão continua listada, com o arquivo riscado e a
+   indicação de quem removeu, quando e por quê.
 
 **Regras.**
 - Há no máximo um rascunho e uma vigente por documento.
@@ -4318,5 +4322,49 @@ exceção é o desconto acima da alçada: sem quem aprove, a linha é recusada.
 - **Administrador nunca é restringido.**
 - Consultar os cadastros de apoio (itens, clientes, fornecedores, CFOP...) é livre
   para qualquer perfil.
+
+---
+
+#### VADM0300 — Espaço para Arquivos
+
+**Para que serve.** Acompanhar quanto espaço a empresa usa com os arquivos
+anexados (desenhos, modelos 3D, PDFs de instrução, fotos), ver o que mais ocupa
+e liberar espaço apagando arquivos de revisões antigas que não são mais usados.
+
+**O que mostra.**
+- **Uso da empresa:** quanto já foi usado da cota, quantos arquivos existem e
+  quanto ainda está livre. O mesmo desenho anexado em vários itens conta uma vez
+  só. Um envio em andamento já reserva o espaço dele.
+- **Por situação:** um gráfico redondo, como uma pizza, mostra quanto está em
+  revisões vigentes, em rascunhos, em revisões antigas ainda usadas por ordens de
+  produção, em revisões antigas que podem sair, em arquivos enviados e ainda não
+  anexados (eles somem sozinhos em 24 horas) e em envios em andamento. Ao lado de
+  cada cor aparecem o tamanho, a porcentagem e a quantidade de arquivos. Passe o
+  mouse numa parte para destacá-la.
+- **Por tipo de documento:** o mesmo gráfico separado por desenhos, normas,
+  instruções de trabalho e os outros tipos.
+- **O que mais ocupa:** os dez maiores arquivos, com o documento, a revisão, a
+  situação e em quantas revisões cada um aparece.
+
+**Limites.** A cota da empresa (padrão 5 GB) e o tamanho máximo de cada arquivo
+(padrão 500 MB) fazem parte do plano contratado e são definidos pela VentureERP.
+A tela só mostra os valores e a data da última alteração. Para ampliar, fale com
+o suporte VentureERP. Os arquivos que já existem continuam disponíveis mesmo se a
+cota encher: só os novos envios são recusados.
+
+**Liberar espaço (só o administrador).**
+- A lista mostra apenas os arquivos de **revisões obsoletas que nenhuma ordem de
+  produção usa** e que não estão em outra revisão. Revisão vigente, rascunho e
+  revisão usada em ordem de produção nunca aparecem e nunca saem.
+- Marque os arquivos (a tela mostra quanto será liberado), clique em **Remover
+  selecionados** e informe o motivo.
+- O arquivo sai do servidor e não pode ser recuperado pela tela. A revisão
+  continua no histórico do documento (VINS0800), com o arquivo riscado e a
+  informação de quem removeu, quando e por quê.
+- Os outros perfis veem a lista, mas não removem.
+
+**Aviso de disco.** O servidor sempre deixa uma parte do disco livre para
+proteger o sistema. Quando o disco chega a esse ponto, nenhum arquivo novo entra,
+mesmo com cota livre, e a tela avisa para chamar o suporte.
 
 ---

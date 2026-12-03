@@ -97,7 +97,8 @@ export interface PreviaFiscal {
   gtin: string; gtin_tributavel: string; aliquota_ipi?: string; aliquota_icms?: string; aliquota_pis?: string; aliquota_cofins?: string;
   tipo_efd: string; tipo_efd_origem: 'INFORMADO' | 'DEDUZIDO'; checks: CheckFiscal[]; pode_faturar: boolean;
 }
-export interface ImpactoAlteracao { campo: string; rotulo: string; antes: string; depois: string; severidade: 'BLOQUEIA' | 'ATENCAO'; mensagem: string }
+// exige_motivo: a alteração só grava com o motivo (vai ao histórico do item).
+export interface ImpactoAlteracao { campo: string; rotulo: string; antes: string; depois: string; severidade: 'BLOQUEIA' | 'ATENCAO'; mensagem: string; exige_motivo?: boolean }
 
 export async function politicasDoCadastro(): Promise<RegraPolitica[]> {
   const { data } = await httpClient.get(`${BASE}/politicas`);

@@ -26,6 +26,8 @@ import { OPERACAO, SITUACAO_FALTA } from "./of/operacao";
 import { IdentificacaoDaOF, LinhaDaOrigem, OrigemDialog } from "./of/OfIdentificacao";
 import { ExecucaoTab } from "./of/ExecucaoTab";
 import { MateriaisOFTab } from "./of/MateriaisOFTab";
+import { DocumentosOFTab } from "./of/DocumentosOFTab";
+import { cienciaPendente, listarDocumentosDaOF, revisaoNova, type DocumentoDaOF } from "@/services/ofDocumentosService";
 import { materiaisDaOF } from "./of/materiais";
 import { type LinhaDaArvore, destinoDaPeca, emArvore, itemDaOF, origemDaNecessidade, textoDeBusca } from "./of/identificacao";
 import { lerSeries, obterPerfil } from "@/services/posVendaService";
@@ -47,7 +49,7 @@ import { useAuthStore } from "@/store/authStore";
  * as OFs dos componentes penduradas. O material sai sozinho no apontamento e
  * na entrega (lista da OF), e o custo real se atualiza a cada movimento.
  */
-type AbaOF = "resumo" | "execucao" | "materiais" | "custo";
+type AbaOF = "resumo" | "execucao" | "documentos" | "materiais" | "custo";
 type FiltroSituacao = "ativas" | "OPEN" | "IN_PROGRESS" | "COMPLETED" | "todas";
 const FILTROS: { id: FiltroSituacao; rotulo: string }[] = [
   { id: "ativas", rotulo: "Em aberto" }, { id: "OPEN", rotulo: "Abertas" }, { id: "IN_PROGRESS", rotulo: "Em produção" },
@@ -356,10 +358,23 @@ export function Vpro0900Page(): JSX.Element {
   }); };
 
   const st = of?.status;
+  // Documentos da OF (posto): carregados com a OF para a aba mostrar o que
+  // pede leitura ou mudou de revisão.
+  const [docsOF, setDocsOF] = useState<DocumentoDaOF[]>([]);
+  const ofId = of?.id;
+  const recarregarDocs = useCallback(async (docs?: DocumentoDaOF[]) => {
+    if (docs) { setDocsOF(docs); return; }
+    if (!ofId) { setDocsOF([]); return; }
+    setDocsOF(await listarDocumentosDaOF(ofId).catch(() => []));
+  }, [ofId]);
+  useEffect(() => { void recarregarDocs(); }, [recarregarDocs, st]);
+  const docsVisiveis = docsOF.filter((d) => d.mostrar_no_posto || d.imprimir_com_of || d.exige_ciencia);
   const linhasMat = useMemo(() => materiaisDaOF(materiais, faltas, of?.planned_qty ?? 0), [materiais, faltas, of?.planned_qty]);
   const ABAS: Aba<AbaOF>[] = [
     { id: "resumo", label: "Resumo" },
     { id: "execucao", label: "Execução", contador: operacoes.length, hint: "O roteiro na sequência: cada etapa com o material que entra nela, horas e peças; o apontamento da última etapa e a entrega ao estoque" },
+    { id: "documentos", label: "Documentos", contador: docsVisiveis.length, alerta: docsVisiveis.some((d) => cienciaPendente(d) || revisaoNova(d)),
+      hint: "Desenho, modelo 3D e instruções na revisão congelada na liberação; a leitura (ciência) antes da etapa que pede" },
     { id: "materiais", label: "Materiais", contador: linhasMat.length, alerta: !!faltas && (faltas.status === "PARCIAL" || faltas.status === "SEM_SALDO"), hint: "Tudo o que a ordem consome (da estrutura): por peça, previsto, já saiu, falta sair e saldo; consumo extra ou perda" },
     ...(gestor ? [{ id: "custo" as AbaOF, label: "Custo", hint: "Custo real em dia (atualizado a cada movimento) × padrão" }] : []),
   ];
@@ -491,6 +506,7 @@ export function Vpro0900Page(): JSX.Element {
                   app={app} setApp={setApp} onApontar={apontar} apontamentos={apontamentos}
                   conclusao={conclusao} setConclusao={setConclusao} onConcluir={() => concluir()} serie={serieDaOF}
                   token={token} leitura={leitura} setLeitura={setLeitura} onLer={() => void ler()} onVerMateriais={() => setAba("materiais")} />}
+                {aba === "documentos" && of.id && <DocumentosOFTab ordem={of.id} status={st} gestor={gestor} documentos={docsOF} onMudou={recarregarDocs} />}
                 {aba === "materiais" && <MateriaisOFTab of={of} busy={busy} gestor={gestor} linhas={linhasMat} disponibilidade={faltas}
                   cons={cons} setCons={setCons} onConsumir={consumir} onRetornarSucata={retornarSucata} apontamentos={apontamentos} consumos={consumos}
                   form={matForm} setForm={setMatForm} onIncluir={incluirMaterial} onAlocar={alocar}

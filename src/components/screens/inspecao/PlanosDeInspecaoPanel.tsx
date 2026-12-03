@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { PainelDeDocumentos } from "@/components/arquivos/PainelDeDocumentos";
 import {
   type CharacteristicDTO, type InspectionPlanDTO, type PointType,
   addCharacteristic, createPlan, deactivatePlan, getPlan, listPlansByItem,
@@ -85,7 +86,7 @@ export function PlanosDeInspecaoPanel(): JSX.Element {
                 <tr key={p.id} className={sel?.id === p.id ? "erp-row-sel" : undefined}>
                   <td>{p.id}</td><td>{rotuloMomento(p.point_type)}</td><td>{p.description}{p.is_active === false ? " · desativado" : ""}</td><td className="num">{p.sample_size}</td><td>{p.route_operation_id ? "Sim (VENT0202)" : "—"}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
-                    <button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void run(async () => { setSel(await getPlan(p.id!)); })}>Características</button>{" "}
+                    <button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void run(async () => { setSel(await getPlan(p.id!)); })}>Características e documentos</button>{" "}
                     {p.is_active !== false && <button className="erp-btn erp-btn-sm erp-btn-danger" disabled={busy} onClick={() => void desativar(p)}>Desativar</button>}
                   </td>
                 </tr>
@@ -112,6 +113,11 @@ export function PlanosDeInspecaoPanel(): JSX.Element {
             </tbody>
           </table></div>
         </div></div>
+      )}
+
+      {sel?.id && (
+        <div className="erp-fieldset"><div className="erp-fieldset-head">Documentos do plano — <span style={{ fontWeight: 400, opacity: .65 }}>desenho com as cotas, instrução de medição, foto do defeito-padrão</span></div>
+          <div style={{ padding: 14 }}><PainelDeDocumentos vinculo={{ alvo: "PLANO_INSPECAO", inspection_plan_id: sel.id }} tipoSugerido="PLANO_INSPECAO" /></div></div>
       )}
     </>
   );

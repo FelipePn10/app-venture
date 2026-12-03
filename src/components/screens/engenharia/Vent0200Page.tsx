@@ -1,4 +1,5 @@
 import { PosVendaDoItemPanel } from "./PosVendaDoItemPanel";
+import { PainelDeDocumentos } from "@/components/arquivos/PainelDeDocumentos";
 import { useState, useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { createItem, updateItem, getItemTemplate, getActivationReadiness, type ActivationReadiness } from "@/services/itemService";
 import { listFiscalClassifications, type FiscalClassification } from "@/services/fiscalAdvancedService";
@@ -66,7 +67,8 @@ type AbaAtiva =
   | "comercial"
   | "contabil"
   | "prontidao"
-  | "posvenda";
+  | "posvenda"
+  | "documentos";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -340,6 +342,7 @@ const ABAS: { id: AbaAtiva; label: string }[] = [
 ];
 const ABA_PRONTIDAO: { id: AbaAtiva; label: string } = { id: "prontidao", label: "Prontidão" };
 const ABA_POSVENDA: { id: AbaAtiva; label: string } = { id: "posvenda", label: "Pós-venda" };
+const ABA_DOCUMENTOS: { id: AbaAtiva; label: string } = { id: "documentos", label: "Documentos" };
 
 /** Dígito verificador GS1: o mesmo cálculo do backend, para avisar ao digitar. */
 function gtinValido(gtin: string): boolean {
@@ -569,6 +572,8 @@ export function Vent0200Page(): JSX.Element {
   const [impostosDaNota, setImpostosDaNota] = useState<{ dentro?: SimulacaoResultado; fora?: SimulacaoResultado; erro?: string } | null>(null);
   /** Consequências da alteração, à espera da confirmação de quem salva. */
   const [impactos, setImpactos] = useState<ImpactoAlteracao[] | null>(null);
+  // Motivo pedido pela conferência de impacto (ex.: troca de nome de item em uso).
+  const [motivoAlteracao, setMotivoAlteracao] = useState("");
   /** Só grava o perfil de série quando muda: ele guarda também a garantia. */
   const [serieGravada, setSerieGravada] = useState(false);
   const [embalagens, setEmbalagens] = useState<EmbalagemItem[]>([]);
@@ -612,7 +617,7 @@ export function Vent0200Page(): JSX.Element {
     } catch (err) { setFeedback({ type: "error", message: errMessage(err, "Não foi possível gravar a revisão.") }); }
   };
 
-  const abas = itemEmEdicao ? [...ABAS, ABA_POSVENDA, ABA_PRONTIDAO] : ABAS;
+  const abas = itemEmEdicao ? [...ABAS, ABA_DOCUMENTOS, ABA_POSVENDA, ABA_PRONTIDAO] : ABAS;
   const modeloAtivo = useMemo(() => (modeloPDM?.attributes ?? []).filter((a) => a.is_active), [modeloPDM]);
   const temPadraoPDM = modeloAtivo.length > 0;
 
@@ -878,7 +883,7 @@ export function Vent0200Page(): JSX.Element {
         const alteracao = montarPayload();
         delete alteracao.code;
         const achados = await impactoDaAlteracao(itemEmEdicao, alteracao);
-        if (achados.length > 0) { setImpactos(achados); return; }
+        if (achados.length > 0) { setMotivoAlteracao(""); setImpactos(achados); return; }
       } catch (err) {
         setFeedback({ type: "error", message: errMessage(err, "Não foi possível conferir o impacto da alteração.") });
         return;
@@ -929,7 +934,9 @@ export function Vent0200Page(): JSX.Element {
           group_code: Number(form.groupID),
           modifier_code: Number(form.modifierID),
           attributes: Object.entries(form.pdmAttrs).filter(([, v]) => v.trim()).map(([name, value]) => ({ name, value })),
-          description_technique: form.description.trim() || form.name.trim(),
+          // Vazia quer dizer "use o nome": mandar o nome aqui congelava a
+          // descrição, e a troca de nome não aparecia na estrutura nem nas buscas.
+          description_technique: form.description.trim(),
         },
         warehouse: {
           warehouse_code: Number(form.warehouseID) || 1,
@@ -1065,7 +1072,7 @@ export function Vent0200Page(): JSX.Element {
     }
   }
 
-  async function gravar() {
+  async function gravar(motivo?: string) {
     setIsSaving(true);
     setFeedback(null);
     try {
@@ -1075,6 +1082,7 @@ export function Vent0200Page(): JSX.Element {
         // e é justamente o que não pode mudar.
         const alteracao = { ...payload };
         delete alteracao.code;
+        if (motivo?.trim()) alteracao.motivo = motivo.trim();
         // Validade é do lote: ligando o lote, o controle grava antes do item;
         // desligando, o item (já sem validade) grava antes do controle.
         const antes = form.controlsLot ? await gravarControles(itemEmEdicao) : null;
@@ -1457,6 +1465,11 @@ export function Vent0200Page(): JSX.Element {
 
             <Campo c={12} rotulo={temPadraoPDM ? "Descrição técnica gerada pelo padrão" : "Nome técnico detalhado"} dica={temPadraoPDM ? `${previaPDM?.length ?? 0} de 120 caracteres da NF-e.` : undefined}>
               <input className="erp-input" id="item-descricao-tecnica" readOnly={temPadraoPDM} value={temPadraoPDM ? (previaPDM?.description ?? "") : form.description} placeholder="Opcional; se vazio, será usado o nome do item" onChange={(e) => setField("description", e.target.value)} />
+              {(() => {
+                // A mesma regra da estrutura, das buscas e do romaneio: descrição técnica ou, sem ela, o nome.
+                const exibida = (temPadraoPDM ? (previaPDM?.description ?? "") : form.description).trim() || form.name.trim();
+                return exibida ? <div className="erp-note" id="item-descricao-exibida">Aparece na estrutura, nas buscas e no romaneio como: <strong>{exibida}</strong></div> : null;
+              })()}
               {previaPDM && previaPDM.errors.length > 0 && <div className="erp-note">Falta no padrão: {previaPDM.errors.join("; ")}.</div>}
               {previaPDM?.exceeds_invoice_limit && <div className="erp-note">A descrição passa dos 120 caracteres da NF-e: informe uma descrição comercial mais curta.</div>}
               {previaPDM && previaPDM.duplicates.length > 0 && <div className="erp-note" id="item-pdm-duplicados">Mesma combinação de atributos já cadastrada em: {previaPDM.duplicates.join(", ")}.</div>}
@@ -1778,6 +1791,10 @@ export function Vent0200Page(): JSX.Element {
         </>)}
 
 
+        {aba === "documentos" && itemEmEdicao && (
+          <div className="erp-fieldset"><div className="erp-fieldset-head">Documentos do item — desenho 2D/3D, especificação, norma</div>
+            <div style={{ padding: 14 }}><PainelDeDocumentos vinculo={{ alvo: "ITEM", item_code: itemEmEdicao }} tipoSugerido="DESENHO" /></div></div>
+        )}
         {aba === "posvenda" && itemEmEdicao && <PosVendaDoItemPanel itemCode={itemEmEdicao} />}
         {aba === "prontidao" && itemEmEdicao && (<>
           <div className="erp-metrics" id="item-prontidao">
@@ -1864,14 +1881,21 @@ export function Vent0200Page(): JSX.Element {
             <div className="erp-modal-body">
               <div className="erp-grid-wrap"><table className="erp-grid">
                 <thead><tr><th>Campo</th><th>De</th><th>Para</th><th>Consequência</th></tr></thead>
-                <tbody>{impactos.map((i) => (
-                  <tr key={i.campo}><td><span className={`erp-badge ${i.severidade === "BLOQUEIA" ? "erp-badge-red" : "erp-badge-amber"}`}>{i.rotulo}</span></td><td>{i.antes || "—"}</td><td>{i.depois || "—"}</td><td>{i.mensagem}</td></tr>
+                <tbody>{impactos.map((i, n) => (
+                  <tr key={`${i.campo}-${n}`}><td><span className={`erp-badge ${i.severidade === "BLOQUEIA" ? "erp-badge-red" : "erp-badge-amber"}`}>{i.rotulo}</span></td><td>{i.antes || "—"}</td><td>{i.depois || "—"}</td><td>{i.mensagem}</td></tr>
                 ))}</tbody>
               </table></div>
+              {impactos.some((i) => i.exige_motivo) && !impactos.some((i) => i.severidade === "BLOQUEIA") && (
+                <Campo c={12} rotulo="Motivo da alteração" req dica="Fica no histórico do item, com quem alterou e quando.">
+                  <textarea className="erp-input" id="item-impacto-motivo" rows={2} maxLength={500} value={motivoAlteracao} onChange={(e) => setMotivoAlteracao(e.target.value)} placeholder="Ex.: correção da grafia do nome" />
+                </Campo>
+              )}
             </div>
             <div className="erp-modal-actions">
               <button className="erp-btn" onClick={() => setImpactos(null)}>Voltar</button>
-              <button className="erp-btn erp-btn-primary" id="item-impacto-confirmar" disabled={impactos.some((i) => i.severidade === "BLOQUEIA")} onClick={() => { setImpactos(null); void gravar(); }}>Confirmar e salvar</button>
+              <button className="erp-btn erp-btn-primary" id="item-impacto-confirmar"
+                disabled={impactos.some((i) => i.severidade === "BLOQUEIA") || (impactos.some((i) => i.exige_motivo) && !motivoAlteracao.trim())}
+                onClick={() => { setImpactos(null); void gravar(motivoAlteracao); }}>Confirmar e salvar</button>
             </div>
           </div>
         </div>

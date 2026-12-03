@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## Novidades
+- Adicionamos **documentos com arquivos de verdade** no item, na etapa do roteiro e no plano de inspeção: desenhos, modelos 3D (STEP, IGES, STL), DXF, PDFs de instrução, fotos e vídeos, em documentos controlados por revisão (quem elabora não aprova, e a revisão aprovada não muda). Os arquivos abrem dentro do sistema, sem programa externo, e o envio de arquivos grandes continua de onde parou se a conexão cair.
+- A **ordem de produção** passa a guardar, na liberação, a revisão vigente dos documentos do item, das etapas e da inspeção. Se sair uma revisão nova, a OF avisa e o PCP decide quando atualizar, informando o motivo. A etapa que exige leitura só começa depois que o operador confirma que leu, e a OF impressa sai com os documentos carimbados como cópia controlada.
+- Nova tela **Espaço para Arquivos** (Cadastros): mostra em gráficos quanto a empresa usa, separado por situação e por tipo de documento, os arquivos que mais ocupam e permite ao administrador liberar espaço removendo arquivos de revisões antigas que nenhuma ordem de produção usa. A revisão continua no histórico do documento, com quem removeu, quando e por quê.
+
+## Correções
+- Ao trocar o nome de um item, a descrição passa a mudar também na estrutura de produto, no onde-se-usa, nas buscas e no romaneio. Para item já usado em pedidos, ordens ou notas, a troca pede um motivo, que fica no histórico do item.
+
 ## [v1.19.18] — 2026-11-25
 
 ## Novidades

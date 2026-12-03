@@ -802,3 +802,48 @@ select.erp-input { appearance: none; cursor: pointer; padding-right: 26px;
    linha elástica da grade da .erp-screen (título, abas, corpo, rodapé). */
 .erp-aba-corpo { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .erp-aba-corpo > .erp-content { flex: 1; min-height: 0; }
+
+/* Visualizador de arquivos (PDF, imagem, vídeo, 3D, DXF) */
+.erp-visualizador { height: min(900px, 92vh); max-height: 92vh; width: min(1400px, 96vw); }
+.erp-visualizador-corpo { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.erp-visualizador-barra { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--v-border); background: var(--v-surface-2); font-size: 12px; flex-wrap: wrap; }
+.erp-visualizador-pdf, .erp-visualizador-3d { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.erp-visualizador-folha { flex: 1; overflow: auto; padding: 16px; background: #e8eaed; text-align: center; }
+.erp-visualizador-folha canvas { box-shadow: 0 1px 6px rgba(0,0,0,.25); background: #fff; }
+.erp-visualizador-palco { position: relative; flex: 1; min-height: 420px; overflow: hidden; }
+/* Só a biblioteca (three/dxf-viewer) mexe aqui: o React não põe filhos neste nó. */
+.erp-visualizador-tela { position: absolute; inset: 0; width: 100%; height: 100%; } /* width/height: o dxf-viewer troca para position: relative inline */
+.erp-visualizador-aviso { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--v-ink); background: rgba(243,245,247,.85); z-index: 1; }
+.erp-visualizador-imagem { flex: 1; overflow: auto; display: grid; place-items: center; background: #e8eaed; padding: 12px; }
+.erp-visualizador-imagem img { max-width: 100%; height: auto; box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+.erp-visualizador-video { flex: 1; min-height: 0; width: 100%; background: #000; }
+
+/* Painel de documentos (item, etapa do roteiro, plano de inspeção, OF) */
+.erp-docs-lista { display: flex; flex-direction: column; gap: 8px; }
+.erp-docs-item { border: 1px solid var(--v-border); border-radius: var(--v-r-md, 8px); padding: 10px 12px; background: var(--v-surface); }
+.erp-docs-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.erp-docs-arquivos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.erp-docs-arquivo { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--v-border); border-radius: 6px; padding: 3px 8px; font-size: 12px; background: var(--v-surface-2); cursor: pointer; }
+.erp-docs-arquivo:hover { border-color: var(--v-border-strong); }
+.erp-docs-aviso { margin-top: 6px; font-size: 12px; color: #9a4b00; }
+.erp-docs-progresso { height: 6px; border-radius: 3px; background: var(--v-border); overflow: hidden; }
+.erp-docs-progresso > span { display: block; height: 100%; background: var(--v-brand, #2f6f4f); transition: width .2s; }
+
+/* Arquivo de revisão obsoleta cujo conteúdo foi removido (VADM0300): o registro
+   continua na revisão, mas não abre. */
+.erp-docs-arquivo-removido { text-decoration: line-through; opacity: 0.6; cursor: help; }
+
+/* VADM0300 — roscas de uso do espaço para arquivos. */
+.erp-roscas { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 12px; }
+.erp-rosca { margin: 0; border: 1px solid var(--v-border); border-radius: 8px; padding: 12px; background: var(--v-surface); }
+.erp-rosca-titulo { font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+.erp-rosca-corpo { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.erp-rosca-centro { font-size: 16px; font-weight: 700; fill: var(--v-text); }
+.erp-rosca-subcentro { font-size: 11px; fill: var(--v-text-2); }
+.erp-rosca-legenda { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 180px; font-size: 12px; }
+.erp-rosca-legenda li { display: grid; grid-template-columns: 12px 1fr auto auto auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 4px; }
+.erp-rosca-legenda li.foco { background: var(--v-surface-2); }
+.erp-rosca-marca { width: 12px; height: 12px; border-radius: 3px; }
+.erp-rosca-valor, .erp-rosca-pct, .erp-rosca-qtd { font-variant-numeric: tabular-nums; text-align: right; color: var(--v-text-2); }
+.erp-rosca-valor { color: var(--v-text); }
+.erp-rosca-vazia { color: var(--v-text-2); }
