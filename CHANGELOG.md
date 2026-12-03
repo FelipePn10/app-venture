@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.23] — 2026-12-03
+
 ## Novidades
 - Adicionamos **documentos com arquivos de verdade** no item, na etapa do roteiro e no plano de inspeção: desenhos, modelos 3D (STEP, IGES, STL), DXF, PDFs de instrução, fotos e vídeos, em documentos controlados por revisão (quem elabora não aprova, e a revisão aprovada não muda). Os arquivos abrem dentro do sistema, sem programa externo, e o envio de arquivos grandes continua de onde parou se a conexão cair.
 - A **ordem de produção** passa a guardar, na liberação, a revisão vigente dos documentos do item, das etapas e da inspeção. Se sair uma revisão nova, a OF avisa e o PCP decide quando atualizar, informando o motivo. A etapa que exige leitura só começa depois que o operador confirma que leu, e a OF impressa sai com os documentos carimbados como cópia controlada.
