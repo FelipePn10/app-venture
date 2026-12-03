@@ -1,19 +1,19 @@
 {
-  "version": "1.19.18",
+  "version": "1.19.23",
   "notes": "Consulte as novidades no aplicativo.",
-  "pub_date": "2026-11-25T21:33:26.697Z",
+  "pub_date": "2026-12-03T12:10:05.531Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVScHVVbWkzRDBnUXdzb2lMR0o2TkozVHE3WDZoc200WEpYUFlkRzR2VnRXUCtYSzhQWWcwNVpJNUVvcUE5UGpZZWJhUTZrL0hobW5KOEdrOGdTRmpvU1dWY01IVkUxSXc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NjQyNDAyCWZpbGU6RVJQIFZlbnR1cmVfMS4xOS4xOF94NjRfZW4tVVMubXNpCmsvY1phMitxWk10bzAvOHg5NUN6WlhCOG5acGRMVWdOd1lxNlp3Mm90QkFzQ1V3TGNIQVBTTERHMFpjS2NNVjVqak1vOVVwemU4VEcxVnI3UjFCUUNBPT0K",
-      "url": "https://github.com/FelipePn10/app-venture/releases/download/v1.19.18/ERP.Venture_1.19.18_x64_en-US.msi"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVScHVVbWkzRDBnUXltVDZUQkl5citrNjNPN3oxRjlUYlp3MWZpSmliMGtuWXZiL1NVU1MvNm1xcnExbUJiazdHZWhYaDZaSGRrVUFuLyt2dzNuUWdRQzlqbVVodW5oRWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mjk5ODAwCWZpbGU6RVJQIFZlbnR1cmVfMS4xOS4yM194NjRfZW4tVVMubXNpCldUbXZVeWNzZUhudHhLdUxwV0s4Z3V2dER3UG9YNmhad3ljbEtTcDhacjUzUC80MEJ6WHdDWWZVRk1DOFA2bGRTTW80OWRncmJrdkl4aEVHTktRNEFRPT0K",
+      "url": "https://github.com/FelipePn10/app-venture/releases/download/v1.19.23/ERP.Venture_1.19.23_x64_en-US.msi"
     },
     "windows-x86_64-msi": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVScHVVbWkzRDBnUXdzb2lMR0o2TkozVHE3WDZoc200WEpYUFlkRzR2VnRXUCtYSzhQWWcwNVpJNUVvcUE5UGpZZWJhUTZrL0hobW5KOEdrOGdTRmpvU1dWY01IVkUxSXc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NjQyNDAyCWZpbGU6RVJQIFZlbnR1cmVfMS4xOS4xOF94NjRfZW4tVVMubXNpCmsvY1phMitxWk10bzAvOHg5NUN6WlhCOG5acGRMVWdOd1lxNlp3Mm90QkFzQ1V3TGNIQVBTTERHMFpjS2NNVjVqak1vOVVwemU4VEcxVnI3UjFCUUNBPT0K",
-      "url": "https://github.com/FelipePn10/app-venture/releases/download/v1.19.18/ERP.Venture_1.19.18_x64_en-US.msi"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVScHVVbWkzRDBnUXltVDZUQkl5citrNjNPN3oxRjlUYlp3MWZpSmliMGtuWXZiL1NVU1MvNm1xcnExbUJiazdHZWhYaDZaSGRrVUFuLyt2dzNuUWdRQzlqbVVodW5oRWdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mjk5ODAwCWZpbGU6RVJQIFZlbnR1cmVfMS4xOS4yM194NjRfZW4tVVMubXNpCldUbXZVeWNzZUhudHhLdUxwV0s4Z3V2dER3UG9YNmhad3ljbEtTcDhacjUzUC80MEJ6WHdDWWZVRk1DOFA2bGRTTW80OWRncmJrdkl4aEVHTktRNEFRPT0K",
+      "url": "https://github.com/FelipePn10/app-venture/releases/download/v1.19.23/ERP.Venture_1.19.23_x64_en-US.msi"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVScHVVbWkzRDBnUTR0ejRnd1NlNHRydm13V01CVENGeTJnK0dDK1ZEOTBiZkQwbnZoczB2TUlvbnBYTEJBaVFHYVVqQU81dDFORDlIcVdqbVg0UnlVQnZpSTBNUVRzdHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NjQyNDAyCWZpbGU6RVJQIFZlbnR1cmVfMS4xOS4xOF94NjQtc2V0dXAuZXhlCkhGRk8ra0FqemtLMi9WZ3FRbHZpMzdLZm9PUkZWeUFnUnc3bGxmNDVuYzFLZjZOOEE0TTZkWlhiWmNjSXpjaERsamFscFV3c1gzbnB5TnhrMnZrYkRBPT0K",
-      "url": "https://github.com/FelipePn10/app-venture/releases/download/v1.19.18/ERP.Venture_1.19.18_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVScHVVbWkzRDBnUS9XaWxtc2EwNE1Cc3ZUa3djSDNRRjR6TFZUQXB3WW9Hd0dXYlJtV25adjBqTll2WEhtbFZ5UTNCYVRPY0UrWmZBZFdaSndxODc4SWhRSHZOd2l1dHdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mjk5ODAwCWZpbGU6RVJQIFZlbnR1cmVfMS4xOS4yM194NjQtc2V0dXAuZXhlClVkMWZNQlNIc2dBZmtuZ3RDbXl3OGVYN0xLR0h2M1FJRXlZekEvZnA3VVBjTDdKdFFhOEVuZEhBMlQ3YzlweTBsT3ZRblEzZ1MrNEtMd2N3c0RvZkJ3PT0K",
+      "url": "https://github.com/FelipePn10/app-venture/releases/download/v1.19.23/ERP.Venture_1.19.23_x64-setup.exe"
     }
   }
 }
