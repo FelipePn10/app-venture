@@ -151,6 +151,22 @@ try {
     passed += 1;
     console.log('✓ [BOM Runtime] findItemByCode extrai código comercial, descrição PDM, UM de estoque e flag fantasma');
 
+    // Teste 2.1b: descrição técnica vazia (servidor v1.19.23) cai para o nome do item
+    setNextResponse({
+      data: {
+        data: {
+          code: 'TP-02056-A',
+          name: 'CHAPA 3/8" SAPATA SUPERIOR',
+          pdm: { description_technique: '' },
+          warehouse: { unit_of_measurement: 'UN' },
+        },
+      },
+    });
+    const semTecnica = await srv.findItemByCode('tp-02056-a');
+    assert.equal(semTecnica.name, 'CHAPA 3/8" SAPATA SUPERIOR');
+    passed += 1;
+    console.log('✓ [BOM Runtime] findItemByCode usa o nome quando a descrição técnica vem vazia');
+
     // Teste 2.2: resolveStructure mapeia todos os campos, indicadores, nominalQuantity e hasChildren para multinível
     setNextResponse({
       data: {
