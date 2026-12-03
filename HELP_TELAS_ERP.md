@@ -4346,7 +4346,7 @@ e liberar espaço apagando arquivos de revisões antigas que não são mais usad
 - **O que mais ocupa:** os dez maiores arquivos, com o documento, a revisão, a
   situação e em quantas revisões cada um aparece.
 
-**Limites.** A cota da empresa (padrão 5 GB) e o tamanho máximo de cada arquivo
+**Limites.** A cota da empresa (padrão 2 GB) e o tamanho máximo de cada arquivo
 (padrão 500 MB) fazem parte do plano contratado e são definidos pela VentureERP.
 A tela só mostra os valores e a data da última alteração. Para ampliar, fale com
 o suporte VentureERP. Os arquivos que já existem continuam disponíveis mesmo se a
