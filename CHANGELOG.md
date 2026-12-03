@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## Novidades
+- Nova tela **Financiamentos e Empréstimos** (VFIN0220): lance o contrato uma vez e todas as parcelas (até 600) entram no Contas a Pagar, vencendo todo mês no mesmo dia. Aceita parcela fixa do contrato, Tabela Price, SAC ou sem juros, mostra o cronograma antes de gravar e separa principal e juros de cada parcela no plano de contas.
+
+## Correções
+- No **lançamento manual da NF-e de entrada**, o ICMS passou a respeitar a **base de cálculo reduzida** da nota: informe a base e o ICMS fecha com o da nota. As colunas agora se chamam **Valor ICMS** e **Valor IPI**, e a tela avisa quando o valor digitado parece ser a alíquota.
+- O lançamento manual aceita as **duplicatas exatamente como estão na nota**, com o vencimento e o valor de cada uma.
+- Na conferência da nota de entrada, o **CFOP impresso na nota (ex.: 5101)** é aceito e convertido para o CFOP de entrada (1101), em vez de dar erro.
+- O **CFOP de entrada corrigido à mão** na conferência deixou de voltar ao automático quando a nota era gravada de novo ou quando uma unidade era resolvida.
+- Ao encerrar um contrato ou cancelar um título a pagar, título com **adiantamento abatido** não é mais cancelado.
+- **MRP**: o **estoque de segurança** do cadastro do item passou a gerar sugestão (antes era ignorado), inclusive para item que nunca teve entrada no estoque e em plano sem outra demanda. Saldo acima da segurança não gera compra.
+- **MRP mínimo-máximo** usa o **Estoque mínimo** da aba Estoque do item. Mínimo-máximo e ponto de pedido respeitam lote mínimo e múltiplo, sugerem **produção** para item fabricado e consideram o pedido de compra em aberto.
+- Item que **não aceita quantidade fracionada** recebe sugestão inteira no MRP (antes podia sugerir 0,042 chapa).
+- Se o MRP não conseguir ler o estoque, a estrutura ou as regras, o cálculo termina com **erro** em vez de "Concluído" com sugestões erradas.
+- Notas recebidas na SEFAZ: a tela avisa quando a Focus NF-e está em **homologação** (ambiente de testes). Nesse ambiente a SEFAZ não entrega as notas reais, por isso a lista ficava vazia sem explicação.
+
 ## [v1.19.25] — 2026-12-03
 
 ## Correções

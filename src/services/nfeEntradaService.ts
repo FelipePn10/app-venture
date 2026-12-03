@@ -69,6 +69,8 @@ export interface EntradaItem {
   centro_custo_nome?: string;
   // Operação de entrada (TES), estoque e pedido de compra (3-way).
   cfop_entrada?: string;
+  /** CFOP de entrada corrigido na conferência (não é recalculado). */
+  cfop_entrada_manual?: boolean;
   entry_operation_code?: number;
   entry_operation_name?: string;
   movimenta_estoque: boolean;
@@ -263,6 +265,7 @@ function parseItem(raw: unknown): EntradaItem {
     centro_custo_id: optNum(o, 'centro_custo_id'),
     centro_custo_nome: optStr(o, 'centro_custo_nome'),
     cfop_entrada: optStr(o, 'cfop_entrada'),
+    cfop_entrada_manual: Boolean(o['cfop_entrada_manual']),
     entry_operation_code: optNum(o, 'entry_operation_code'),
     entry_operation_name: optStr(o, 'entry_operation_name'),
     movimenta_estoque: o['movimenta_estoque'] !== false,
@@ -664,6 +667,10 @@ export interface StatusRecebidas {
   prazo_vencido: number;
   intervalo_minutos: number;
   alerta_prazo_dias: number;
+  /** Ambiente da Focus NF-e na configuração fiscal (producao | homologacao). */
+  ambiente?: string;
+  /** Por que a busca não vai trazer notas (ambiente de testes). */
+  aviso?: string;
 }
 
 const RECEBIDAS = '/api/fiscal/recebidas';
@@ -680,6 +687,8 @@ export async function statusRecebidas(): Promise<StatusRecebidas> {
     prazo_vencido: parseNum(o, 'prazo_vencido'),
     intervalo_minutos: parseNum(o, 'intervalo_minutos') || 60,
     alerta_prazo_dias: parseNum(o, 'alerta_prazo_dias') || 30,
+    ambiente: optStr(o, 'ambiente'),
+    aviso: optStr(o, 'aviso'),
   };
 }
 

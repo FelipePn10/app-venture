@@ -597,6 +597,12 @@ export const ERP_SCREENS: ErpScreen[] = [
     module: "financeiro",
   },
   {
+    code: "VFIN0220",
+    title: "Financiamentos e Empréstimos",
+    description: "Contrato de financiamento, empréstimo, leasing, consórcio ou parcelamento: gera de uma vez todas as parcelas no Contas a Pagar, com principal e juros separados.",
+    module: "financeiro",
+  },
+  {
     code: "VFIN0300",
     title: "Fluxo de Caixa e Saldos",
     description: "Extrato realizado, projeção de caixa (também com os pedidos ainda não faturados) e saldos das contas.",

@@ -65,6 +65,7 @@ const Vfin0110Page = lazy(() => import("./financeiro/Vfin0110Page").then((m) => 
 const Vfin0120Page = lazy(() => import("./financeiro/Vfin0120Page").then((m) => ({ default: m.Vfin0120Page })));
 const Vfin0200Page = lazy(() => import("./financeiro/Vfin0200Page").then((m) => ({ default: m.Vfin0200Page })));
 const Vfin0210Page = lazy(() => import("./financeiro/Vfin0210Page").then((m) => ({ default: m.Vfin0210Page })));
+const Vfin0220Page = lazy(() => import("./financeiro/Vfin0220Page").then((m) => ({ default: m.Vfin0220Page })));
 const Vfin0300Page = lazy(() => import("./financeiro/Vfin0300Page").then((m) => ({ default: m.Vfin0300Page })));
 const Vfin0400Page = lazy(() => import("./financeiro/Vfin0400Page").then((m) => ({ default: m.Vfin0400Page })));
 const Vfin0500Page = lazy(() => import("./financeiro/Vfin0500Page").then((m) => ({ default: m.Vfin0500Page })));
@@ -246,6 +247,7 @@ const SCREEN_REGISTRY: Record<string, JSX.Element> = {
   VFIN0120: <Vfin0120Page />,
   VFIN0200: <Vfin0200Page />,
   VFIN0210: <Vfin0210Page />,
+  VFIN0220: <Vfin0220Page />,
   VFIN0300: <Vfin0300Page />,
   VFIN0400: <Vfin0400Page />,
   VFIN0500: <Vfin0500Page />,

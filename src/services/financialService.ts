@@ -287,6 +287,7 @@ export const TIPOS_DE_DOCUMENTO = ['NF-e', 'NFS-e', 'CT-e', 'FATURA', 'RECIBO', 
 export const ROTULO_TIPO_DOCUMENTO: Record<string, string> = {
   NFE: 'NF-e de entrada',
   RETENCAO: 'Imposto retido a recolher',
+  FINANCIAMENTO: 'Parcela de financiamento (VFIN0220)',
 };
 export const rotuloTipoDocumento = (t?: string): string => (t ? ROTULO_TIPO_DOCUMENTO[t.toUpperCase()] ?? t : '—');
 
