@@ -312,6 +312,7 @@ regra de cada linha.
 | [VFIN0120](#vfin0120--plano-de-contas-gerencial) | Plano de Contas Gerencial | O plano gerencial (títulos, DRE e rateio), com a conta contábil vinculada a cada conta. |
 | [VFIN0200](#vfin0200--contas-a-pagar) | Contas a Pagar | Lançar, aprovar, baixar e cancelar contas a pagar; rateio e visão por plano de contas; aging. |
 | [VFIN0210](#vfin0210--contas-a-receber) | Contas a Receber | Lançar, baixar e cancelar contas a receber; aging. |
+| [VFIN0220](#vfin0220--financiamentos-e-empréstimos) | Financiamentos e Empréstimos | Lançar o contrato de financiamento ou empréstimo e gerar todas as parcelas no Contas a Pagar de uma vez. |
 | [VFIN0300](#vfin0300--fluxo-de-caixa-e-saldos) | Fluxo de Caixa e Saldos | Extrato realizado, projeção de caixa e saldos das contas. |
 | [VFIN0500](#vfin0500--relatórios-fiscais-e-financeiros) | Relatórios Fiscais e Financeiros | Relatórios R01–R19 (livros, DRE, aging, curva ABC, produtos). |
 | [VFIN0600](#vfin0600--adiantamentos-de-clientes-e-fornecedores) | Adiantamentos de Clientes e Fornecedores | Registrar, consultar e aplicar antecipações em contas a pagar ou receber. |
@@ -1480,7 +1481,11 @@ matéria-prima, embalagem, ferramenta, serviço. Quase tudo no sistema começa a
      e divide a necessidade acima do máximo.
    - *Prazos e estoque de segurança:* prazo de compra e de fabricação (o MRP usa
      quando o fornecedor ou o roteiro não dão prazo), **tempo de segurança** (folga de
-     prazo: o item chega antes) e **estoque de segurança** (folga de quantidade).
+     prazo: o item chega antes) e **estoque de segurança** (folga de quantidade). O
+     MRP repõe o estoque de segurança mesmo que o item nunca tenha tido entrada e
+     mesmo sem pedido ou previsão; o **Estoque mínimo** da aba Estoque é o mínimo do
+     planejamento mínimo-máximo. Item que não aceita quantidade fracionada recebe
+     sugestão inteira.
    - *Ponto de pedido:* para itens repostos pelo consumo, fora do MRP. Marque
      "Repor pelo ponto de pedido": consumo por dia trabalhado (em branco, apurado dos
      últimos 90 dias ÷ dias trabalhados) × dias que a empresa trabalha no prazo de
@@ -3397,6 +3402,62 @@ a **composição por idade** resume a carteira.
 
 **Documento impresso.** **Demonstrativo (PDF)** gera o demonstrativo para o cliente com os filtros da tela (cliente, nota, período de vencimento, só em aberto): totais a vencer, vencido e recebido, calendário de vencimentos, situação de cada título e os dados para pagamento.
 
+#### VFIN0220 — Financiamentos e Empréstimos
+
+**Para que serve.** Lançar o contrato de financiamento, empréstimo, leasing,
+consórcio ou parcelamento (de imposto, acordo) e gerar de uma vez **todos os
+títulos das parcelas** no Contas a Pagar: um contrato de 140 parcelas não é
+lançado à mão 140 vezes.
+
+**Lançar um contrato.** A tela tem três blocos:
+- **Contrato:** número, descrição (o bem financiado ou a finalidade), tipo e o
+  credor — o fornecedor do cadastro (banco ou financeira) **ou** o nome digitado,
+  um só.
+- **Condições:** sistema, quantidade de parcelas, valores, data da contratação e
+  vencimento da primeira parcela. Só aparecem os campos que o sistema escolhido
+  usa: o valor da parcela na parcela fixa, a taxa na Price e no SAC. Ao mudar a
+  contratação, o primeiro vencimento sugerido (um mês depois) acompanha.
+- **Pagamento e contabilização:** forma de pagamento, conta bancária, centro de
+  custo, planos de contas e observação. As demais parcelas vencem **todo mês no mesmo
+dia**; no mês sem esse dia (31 em abril, por exemplo) a parcela vence no último
+dia do mês.
+
+**Como as parcelas são calculadas.**
+- **Parcela fixa informada:** você digita o valor da parcela que está no
+  contrato. Informando também o valor financiado, o sistema descobre a taxa de
+  juros embutida e separa, em cada parcela, quanto é principal e quanto é juros.
+- **Tabela Price:** parcelas iguais, pelo valor financiado e pela taxa ao mês.
+- **SAC:** amortização igual todo mês; a parcela vai diminuindo.
+- **Sem juros:** o valor financiado dividido em parcelas iguais.
+
+Use **Calcular parcelas** para conferir o cronograma (vencimento, parcela,
+principal, juros e saldo devedor) antes de gravar.
+
+**Plano de contas.** O principal vai para o plano do principal (empréstimos e
+financiamentos); os juros, para o plano dos juros (despesas financeiras). Sem
+plano de juros, a parcela inteira vai para o plano do principal. O plano do
+principal é uma conta de **passivo, ativo** (consórcio, leasing) **ou despesa**;
+o dos juros, uma conta de **despesa**. Contas de receita não aparecem na lista.
+
+**Acompanhar.** A lista mostra as parcelas pagas, o valor da parcela, o saldo
+devedor e o próximo vencimento. O contrato mostra todos os dados lançados
+(credor, valores, taxa, conta, planos, centro de custo) e, em cada parcela, o
+número do título no Contas a Pagar e a situação dele. No Contas a Pagar, esses
+títulos aparecem como **Parcela de financiamento (VFIN0220)**. A baixa é feita normalmente no Contas a Pagar
+(VFIN0200).
+
+**Encerrar.** **Encerrar contrato** cancela os títulos ainda em aberto e sem
+baixa (renegociação, quitação antecipada). Os já pagos continuam como estão.
+
+**Regras.**
+- O mesmo número de contrato não entra duas vezes na empresa.
+- No máximo 600 parcelas por contrato.
+- Todas as parcelas pagas: o contrato aparece como quitado.
+
+**Telas relacionadas.** VFIN0200, VFIN0120, VFIN0100.
+
+---
+
 #### VFIN0300 — Fluxo de Caixa e Saldos
 
 **Para que serve.** O que entrou e saiu, o que vai vencer e quanto há em cada conta.
@@ -3719,7 +3780,10 @@ contas a pagar, a entrada no estoque, a baixa do pedido e a contabilização.
 - **Notas recebidas na SEFAZ:** as notas emitidas contra o CNPJ da empresa chegam
   antes da mercadoria. **Manifeste** (a confirmação encerra o prazo; o
   desconhecimento protege contra nota fria) e importe. Nota que não apareceu na
-  lista: **Manifestar por chave** (44 dígitos).
+  lista: **Manifestar por chave** (44 dígitos). Com a Focus NF-e em
+  **homologação** (ambiente de testes) na Configuração Fiscal (VFIS0100), a SEFAZ
+  não entrega notas reais e a lista fica vazia: a tela avisa. Para receber as
+  notas, use o ambiente de produção com o token de produção.
 - **Lançamento manual** (nota sem XML, modelo 1/1A, serviço avulso). Escolha o
   **fornecedor cadastrado** e razão social, CNPJ, inscrição estadual e UF vêm do
   cadastro; **sem cadastro**, busque o CNPJ na Receita. Colar a chave preenche número,
@@ -3736,8 +3800,22 @@ contas a pagar, a entrada no estoque, a baixa do pedido e a contabilização.
     preço (pedido de compra em aberto ou última compra) e as alíquotas (tabelas
     fiscais); o que você digita prevalece. Confira com a nota: fornecedor do Simples,
     por exemplo, pode não destacar ICMS.
+  - **Valor ICMS e Valor IPI** (colunas da linha) são os valores em reais da nota;
+    **ICMS %** e **IPI %** ficam embaixo. Se um valor digitado parecer alíquota
+    (R$ 18,00 num item de R$ 14.664,00), a tela avisa.
+  - **Base ICMS:** com base de cálculo reduzida, digite a base que está na nota
+    (ex.: 10.094,22). O ICMS passa a ser a alíquota sobre essa base — 18% de
+    10.094,22 = 1.816,96, como na nota — e não sobre o valor do produto. A base
+    também pode ser maior que o produto, quando a nota soma frete ou IPI nela.
   - **Pagamento:** o plano vem da condição de pagamento do fornecedor e pode ser
-    combinado à vontade (veja *Plano de parcelas* abaixo).
+    combinado à vontade (veja *Plano de parcelas* abaixo). Para copiar as
+    duplicatas exatamente como estão na nota (cada uma com seu vencimento e valor),
+    marque **Digitar as duplicatas como estão na nota**.
+  - **CFOP:** pode digitar o CFOP impresso na nota (ex.: 5101). Na entrada o livro
+    fiscal exige o CFOP de entrada, e o sistema converte sozinho (5101 → 1101,
+    6101 → 2101, ou 1556 quando a compra é para uso e consumo). O CFOP corrigido
+    fica guardado na nota e aparece como *(corrigido)*; apague o campo para voltar
+    ao calculado.
 
 **Passo a passo.**
 1. **Itens e conciliação:** cada produto da nota é ligado ao item do cadastro.
