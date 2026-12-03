@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.26] — 2026-12-03
+
 ## Novidades
 - Nova tela **Financiamentos e Empréstimos** (VFIN0220): lance o contrato uma vez e todas as parcelas (até 600) entram no Contas a Pagar, vencendo todo mês no mesmo dia. Aceita parcela fixa do contrato, Tabela Price, SAC ou sem juros, mostra o cronograma antes de gravar e separa principal e juros de cada parcela no plano de contas.
 
