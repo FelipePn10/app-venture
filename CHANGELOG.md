@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.25] — 2026-12-03
+
 ## Correções
 - A **Estrutura de Produto** voltou a mostrar a descrição dos componentes e do item pai ao informar o código. Na versão anterior, itens cujo nome nunca tinha sido trocado apareciam sem descrição.
 
