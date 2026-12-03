@@ -1,5 +1,6 @@
 import { httpClient } from '@/services/fiscalShared';
 import { downloadResponse } from '@/services/fileDownload';
+import type { Arquivo } from '@/services/arquivosService';
 
 // Certificado de qualidade ao cliente e documentos controlados da qualidade.
 const CERT = '/api/quality/certificados';
@@ -49,21 +50,58 @@ export async function baixarPdfCertificado(id: number, numero: number): Promise<
   downloadResponse(resp.data as Blob, resp.headers as Record<string, unknown>, `certificado-${numero}.pdf`);
 }
 
-export type TipoDocumento = 'IT' | 'PROCEDIMENTO' | 'FORMULARIO' | 'PLANO_INSPECAO' | 'ESPECIFICACAO' | 'OUTRO';
+export type TipoDocumento =
+  | 'IT' | 'PROCEDIMENTO' | 'FORMULARIO' | 'PLANO_INSPECAO' | 'ESPECIFICACAO'
+  | 'DESENHO' | 'MODELO_3D' | 'NORMA' | 'FISPQ' | 'CERTIFICADO' | 'OUTRO';
+
+export const ROTULO_TIPO_DOCUMENTO: Record<TipoDocumento, string> = {
+  IT: 'Instrução de trabalho', PROCEDIMENTO: 'Procedimento', FORMULARIO: 'Formulário', PLANO_INSPECAO: 'Plano de inspeção',
+  ESPECIFICACAO: 'Especificação', DESENHO: 'Desenho', MODELO_3D: 'Modelo 3D', NORMA: 'Norma', FISPQ: 'FISPQ',
+  CERTIFICADO: 'Certificado', OUTRO: 'Outro',
+};
+
+export type AlvoVinculo = 'ITEM' | 'ETAPA' | 'OPERACAO' | 'PLANO_INSPECAO';
+export interface VinculoDoc {
+  /** item_code: código do item (o servidor devolve o código comercial e aceita os dois). */
+  id?: number; alvo: AlvoVinculo; item_code?: number | string; route_operation_id?: number; operation_id?: number; inspection_plan_id?: number;
+  /** Texto pronto do alvo (item, etapa do roteiro, operação, plano). */
+  descricao?: string;
+}
+export interface ArquivoDaRevisao extends Arquivo {
+  ordem: number;
+  /** Conteúdo removido para liberar espaço (VADM0300): o registro fica, o arquivo não abre. */
+  removido_em?: string; removido_por?: string; removido_motivo?: string;
+}
 export interface RevisaoDoc {
   id: number; revisao: number; status: 'RASCUNHO' | 'VIGENTE' | 'OBSOLETA'; descricao_mudanca: string; conteudo?: string;
-  arquivo_nome?: string; tem_arquivo: boolean; elaborado_por: string; elaborado_em: string; aprovado_por?: string; vigente_desde?: string; obsoleta_em?: string;
+  arquivo_nome?: string; tem_arquivo: boolean; arquivos: ArquivoDaRevisao[];
+  elaborado_por: string; elaborado_em: string; aprovado_por?: string; vigente_desde?: string; obsoleta_em?: string;
 }
-export interface DocumentoQ {
-  id: number; codigo: string; titulo: string; tipo: TipoDocumento; item_code?: string; area?: string; ativo: boolean;
-  vigente?: RevisaoDoc; rascunho?: RevisaoDoc; revisoes?: RevisaoDoc[];
+export interface Distribuicao {
+  mostrar_no_posto: boolean; imprimir_com_of: boolean; exige_ciencia: boolean; exige_vigente_para_of: boolean;
+}
+export interface DocumentoQ extends Distribuicao {
+  id: number; codigo: string; titulo: string; tipo: TipoDocumento; area?: string; ativo: boolean;
+  vinculos: VinculoDoc[]; vigente?: RevisaoDoc; rascunho?: RevisaoDoc; revisoes?: RevisaoDoc[];
+}
+export interface FiltroDocumentos {
+  tipo?: string; busca?: string; item?: number | string; etapa?: number; operacao?: number; plano?: number;
+}
+export interface DocumentoDTO extends Partial<Distribuicao> {
+  codigo: string; titulo: string; tipo: string; area?: string; ativo?: boolean;
+  /** Lista completa; omitida mantém os vínculos atuais. */
+  vinculos?: VinculoDoc[];
 }
 
-export async function listarDocumentos(f: { tipo?: string; item?: number; busca?: string } = {}): Promise<DocumentoQ[]> {
+export async function listarDocumentos(f: FiltroDocumentos = {}): Promise<DocumentoQ[]> {
   const params: Record<string, string> = {};
   if (f.tipo) params.tipo = f.tipo;
-  if (f.item) params.item = String(f.item);
   if (f.busca) params.busca = f.busca;
+  // item_code (e não item): o servidor traduz o código comercial para a chave interna.
+  if (f.item) params.item_code = String(f.item);
+  if (f.etapa) params.etapa = String(f.etapa);
+  if (f.operacao) params.operacao = String(f.operacao);
+  if (f.plano) params.plano = String(f.plano);
   const { data } = await httpClient.get(DOC, { params });
   return (data ?? []) as DocumentoQ[];
 }
@@ -71,11 +109,12 @@ export async function obterDocumento(id: number): Promise<DocumentoQ> {
   const { data } = await httpClient.get(`${DOC}/${id}`);
   return data as DocumentoQ;
 }
-export async function salvarDocumento(id: number | null, dto: { codigo: string; titulo: string; tipo: string; item_code?: string; area?: string; ativo?: boolean }): Promise<DocumentoQ> {
+export async function salvarDocumento(id: number | null, dto: DocumentoDTO): Promise<DocumentoQ> {
   const { data } = id ? await httpClient.put(`${DOC}/${id}`, dto) : await httpClient.post(DOC, dto);
   return data as DocumentoQ;
 }
-export async function gravarRascunho(id: number, dto: { descricao_mudanca: string; conteudo?: string; arquivo_nome?: string; arquivo_tipo?: string; arquivo_base64?: string }): Promise<DocumentoQ> {
+/** arquivo_ids: lista completa dos arquivos da revisão (omitida mantém os atuais). */
+export async function gravarRascunho(id: number, dto: { descricao_mudanca: string; conteudo?: string; arquivo_ids?: string[] }): Promise<DocumentoQ> {
   const { data } = await httpClient.put(`${DOC}/${id}/rascunho`, dto);
   return data as DocumentoQ;
 }
@@ -87,7 +126,12 @@ export async function descartarRascunho(id: number): Promise<DocumentoQ> {
   const { data } = await httpClient.delete(`${DOC}/${id}/rascunho`);
   return data as DocumentoQ;
 }
+/** Arquivo único das revisões antigas (antes do serviço de arquivos). */
 export async function baixarArquivoRevisao(rev: RevisaoDoc): Promise<void> {
   const resp = await httpClient.get(`${DOC}/revisoes/${rev.id}/arquivo`, { responseType: 'blob' });
   downloadResponse(resp.data as Blob, resp.headers as Record<string, unknown>, rev.arquivo_nome || `revisao-${rev.revisao}`);
+}
+/** Endereço do arquivo da revisão (o visualizador e o download usam). */
+export function urlArquivoDaRevisao(revisaoId: number, arquivoId: string): string {
+  return `${DOC}/revisoes/${revisaoId}/arquivos/${arquivoId}/download`;
 }

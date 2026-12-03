@@ -874,5 +874,6 @@ export const ERP_SCREENS: ErpScreen[] = [
   { code: "VVND0710", title: "Contrato de Venda", description: "Contrato de fornecimento com o cliente: itens com preço fixado, teto, vigência, programação e pedidos de chamada pelo saldo.", module: "comercial" },
   { code: "VAPR0100", title: "Aprovações", description: "Solicitações por alçada (crédito do pedido, política comercial do orçamento) e políticas de aprovação.", module: "cadastros" },
   { code: "VADM0200", title: "Perfis de Acesso", description: "Perfis da empresa com permissão por módulo e ação, e os perfis de cada usuário.", module: "cadastros" },
+  { code: "VADM0300", title: "Espaço para Arquivos", description: "Quanto a empresa usa de espaço com desenhos, modelos 3D e PDFs, a cota da empresa e o tamanho máximo de cada arquivo.", module: "cadastros" },
 
 ];

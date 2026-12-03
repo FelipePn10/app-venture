@@ -136,6 +136,7 @@ const Vpln0100Page = lazy(() => import("./planejamento/Vpln0100Page").then((m) =
 const Vlot0100Page = lazy(() => import("./almoxarifado/Vlot0100Page").then((m) => ({ default: m.Vlot0100Page })));
 const Vaud0100Page = lazy(() => import("./cadastros/Vaud0100Page").then((m) => ({ default: m.Vaud0100Page })));
 const Vadm0200Page = lazy(() => import("./cadastros/Vadm0200Page").then((m) => ({ default: m.Vadm0200Page })));
+const Vadm0300Page = lazy(() => import("./cadastros/Vadm0300Page").then((m) => ({ default: m.Vadm0300Page })));
 const Vapr0100Page = lazy(() => import("./cadastros/Vapr0100Page").then((m) => ({ default: m.Vapr0100Page })));
 const Vsec0100Page = lazy(() => import("./cadastros/Vsec0100Page").then((m) => ({ default: m.Vsec0100Page })));
 const Vnot0100Page = lazy(() => import("./cadastros/Vnot0100Page").then((m) => ({ default: m.Vnot0100Page })));
@@ -264,6 +265,7 @@ const SCREEN_REGISTRY: Record<string, JSX.Element> = {
   VFIS0350: <Vfis0350Page />,
   VFIS0670: <Vfis0670Page />,
   VADM0200: <Vadm0200Page />,
+  VADM0300: <Vadm0300Page />,
   VAPR0100: <Vapr0100Page />,
   VFIS0360: <Vfis0360Page />,
   VFIS0510: <Vfis0510Page />,

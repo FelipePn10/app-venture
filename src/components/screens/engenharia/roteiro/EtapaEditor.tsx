@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { PainelDeDocumentos } from "@/components/arquivos/PainelDeDocumentos";
 import {
   type OperationDTO, type RouteOperationDTO, type RouteOpResourceDTO, type OperationDocumentDTO, type RouteInspectionDTO,
   type DocumentKind, type TimeUnit, type TimeBasis,
@@ -264,7 +265,13 @@ export function EtapaEditor({ routeId, etapa, proximaSequencia, ops, documentos,
 
           {aba === "centros" && etapa?.id && <CentrosDaEtapa routeId={routeId} etapa={etapa} onChanged={aposMudanca} />}
           {aba === "ferramentas" && etapa?.id && <FerramentasDaEtapa routeId={routeId} etapaId={etapa.id} />}
-          {aba === "documentos" && etapa?.id && <DocumentosDaEtapa etapaId={etapa.id} documentos={documentos} onChanged={aposMudanca} />}
+          {aba === "documentos" && etapa?.id && (<>
+            <div className="erp-fieldset">
+              <div className="erp-fieldset-head">Documentos controlados da etapa — <span style={{ fontWeight: 400, opacity: .65 }}>instrução de trabalho, desenho de fixação, vídeo; vão ao posto e à OF na revisão vigente</span></div>
+              <div style={{ padding: 14 }}><PainelDeDocumentos vinculo={{ alvo: "ETAPA", route_operation_id: etapa.id }} tipoSugerido="IT" /></div>
+            </div>
+            <DocumentosDaEtapa etapaId={etapa.id} documentos={documentos} onChanged={aposMudanca} />
+          </>)}
           {aba === "inspecao" && etapa?.id && (
             <InspecaoDaEtapa routeId={routeId} etapa={etapa} inspecoes={inspecoes} onChanged={aposMudanca} />
           )}
@@ -417,7 +424,7 @@ function DocumentosDaEtapa({ etapaId, documentos, onChanged }: { etapaId: number
   const run = async (fn: () => Promise<void>) => { setErro(""); try { await fn(); } catch (e) { setErro(errMessage(e)); } };
   return (
     <div className="erp-fieldset">
-      <div className="erp-fieldset-head">Documentos — <span style={{ fontWeight: 400, opacity: .65 }}>o desenho é do item; a instrução genérica vem da operação</span></div>
+      <div className="erp-fieldset-head">Referências (caminho ou link, sem arquivo) — <span style={{ fontWeight: 400, opacity: .65 }}>prefira anexar o arquivo acima: a referência não tem revisão controlada</span></div>
       <div className="erp-fieldset-body">
         {erro && <div className="erp-field erp-c12"><div className="erp-feedback error">{erro}</div></div>}
         <div className="erp-field erp-c3"><label className="erp-label">Tipo</label>
