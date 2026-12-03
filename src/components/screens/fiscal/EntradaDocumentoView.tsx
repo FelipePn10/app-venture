@@ -393,7 +393,8 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
         id: x.id, item_code: x.item_code, plano_contas_id: x.plano, centro_custo_id: x.cc,
         lembrar_vinculo: x.lembrar || undefined, fator_conversao: x.fator && x.fator > 0 ? x.fator : undefined,
         entry_operation_code: x.op, warehouse_id: x.almox, purchase_order_item_code: x.linha,
-        cfop_entrada: x.cfopManual && x.cfop ? x.cfop : undefined,
+        // Campo apagado vai vazio: o servidor volta ao CFOP calculado.
+        cfop_entrada: x.cfopManual ? (x.cfop ?? "") : undefined,
       })),
       parcelas: parcelas.map((p) => ({
         numero: p.numero, documento: p.documento?.trim() || duplicataPadrao(p.numero, parcelas.length), data_vencimento: p.vencimento, valor: deCentavos(p.valorCent), forma_pagamento: p.forma ?? "BOLETO",
@@ -675,12 +676,12 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
                                   </div></div>
                                 <div><label className="erp-label">CFOP entrada</label>
                                   <input className="erp-input" style={{ height: 30 }} maxLength={4} value={e.cfop ?? ""} placeholder="auto"
-                                    title="Calculado pela operação de entrada e pelas UFs; informe só para corrigir"
+                                    title={`Calculado pela operação de entrada e pelas UFs; informe só para corrigir. Pode digitar o CFOP da nota (ex.: 5101): o sistema converte para o de entrada (1101). Apague o campo para voltar ao calculado.${it.cfop_entrada_manual ? " Corrigido à mão nesta nota." : ""}`}
                                     onChange={(ev) => setItem(idx, { cfop: ev.target.value.replace(/\D/g, ""), cfopManual: true })} /></div>
                               </div>
                             ) : (
                               <small style={{ color: "var(--v-text-muted)" }}>
-                                Operação {it.entry_operation_name ?? (it.entry_operation_code ? `#${it.entry_operation_code}` : "—")} · CFOP entrada {it.cfop_entrada || "—"}
+                                Operação {it.entry_operation_name ?? (it.entry_operation_code ? `#${it.entry_operation_code}` : "—")} · CFOP entrada {it.cfop_entrada || "—"}{it.cfop_entrada_manual ? " (corrigido)" : ""}
                                 {" "}· Almox. {it.warehouse_name ?? (it.warehouse_id ? `#${it.warehouse_id}` : "—")}
                                 {it.purchase_order_item_code ? ` · Pedido ${it.purchase_order_number ?? it.purchase_order_code ?? "—"}${it.purchase_order_sequence ? ` / item ${it.purchase_order_sequence}` : ""}` : ""}
                                 {" "}· Custo de aquisição {money(it.custo_aquisicao)}

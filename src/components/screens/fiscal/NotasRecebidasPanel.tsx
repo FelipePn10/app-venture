@@ -121,6 +121,11 @@ export function NotasRecebidasPanel({ onAbrirEntrada, onImportada, onFeedback, o
             </div></div>
           </div>
         )}
+        {status?.aviso && (
+          <div className="erp-field erp-c12">
+            <div className="erp-feedback error" role="alert"><div>{status.aviso}</div></div>
+          </div>
+        )}
         {status && (status.prazo_vencido > 0 || status.prazo_proximo > 0) && (
           <div className="erp-field erp-c12">
             <div className="erp-feedback error" style={{ cursor: "pointer" }} onClick={() => { setPendentes(false); setSoPrazo(true); }}>
