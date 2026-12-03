@@ -243,15 +243,17 @@ function mapItemInfo(raw: unknown): ItemInfo {
   const pdm = (inner['PDM'] ?? inner['pdm'] ?? inner['Pdm']) as Record<string, unknown> | undefined;
   const wh  = (inner['Warehouse'] ?? inner['warehouse']) as Record<string, unknown> | undefined;
   const pl  = (inner['Planning'] ?? inner['planning']) as Record<string, unknown> | undefined;
-  const desc = String(
-    pdm?.['description_technique'] ??
-    pdm?.['DescriptionTechnique'] ??
-    inner['description'] ??
-    inner['Description'] ??
-    inner['name'] ??
-    inner['Name'] ??
-    '',
-  );
+  // Primeiro texto não vazio: a descrição técnica pode chegar vazia (a v1.19.23
+  // do servidor gravava vazio quando era igual ao nome) e o `??` não caía para o
+  // nome — a estrutura mostrava os componentes sem descrição.
+  const desc = [
+    pdm?.['description_technique'],
+    pdm?.['DescriptionTechnique'],
+    inner['description'],
+    inner['Description'],
+    inner['name'],
+    inner['Name'],
+  ].map((v) => (v == null ? '' : String(v).trim())).find((v) => v !== '') ?? '';
   const unit = String(
     wh?.['unit_of_measurement'] ??
     wh?.['UnitOfMeasurement'] ??
