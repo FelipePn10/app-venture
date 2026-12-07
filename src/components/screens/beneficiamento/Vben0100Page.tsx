@@ -468,8 +468,8 @@ export function Vben0100Page(): JSX.Element {
       setFeedback({ type: "error", message: "Na nota sem serviço só voltam sobra e sucata (5903). O processado (5902) volta com a cobrança do serviço." });
       return;
     }
-    if (!semServico && !proposta?.sales_order && !paraApi(servico.valor_unitario)) {
-      setFeedback({ type: "error", message: "Informe o valor do serviço de beneficiamento." });
+    if (!semServico && !sel.sales_order_code) {
+      setFeedback({ type: "error", message: "Para cobrar o serviço, vincule o pedido de beneficiamento à remessa (botão Vincular pedido): a condição de pagamento da nota vem dele. Para devolver só sobra ou sucata, marque Nota sem serviço." });
       return;
     }
     void run(async () => {

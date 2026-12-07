@@ -3,6 +3,12 @@ import { createPortal } from "react-dom";
 import type { PreviaNFe, PreviaParteNFe } from "@/services/nfeService";
 import { chaveEmGrupos, documentoComMascara } from "@/utils/documentoFiscal";
 
+/** A nota referenciada pelo número e série que a chave carrega: "NF-e 17242, série 2". */
+const notaPelaChave = (chave: string): string => {
+  const d = chave.replace(/\D/g, "");
+  return d.length === 44 ? `NF-e ${Number(d.slice(25, 34))}, série ${Number(d.slice(22, 25))}` : chaveEmGrupos(chave);
+};
+
 /**
  * A nota como ela sai: o layout do DANFE, preenchido com o documento que será
  * transmitido. Quem confere enxerga o que o cliente vai receber, com os mesmos
@@ -215,7 +221,7 @@ export function DanfePrevia({ previa }: { previa: PreviaNFe }): JSX.Element {
             <span className="danfe-valor texto">{infCpl || " "}</span>
             {referenciadas.length > 0 && (
               <span className="danfe-valor texto">
-                Notas referenciadas: {referenciadas.map((n) => chaveEmGrupos(txt(n.chave_nfe)) || txt(n.numero)).filter(Boolean).join("; ")}
+                Notas referenciadas: {referenciadas.map((n) => notaPelaChave(txt(n.chave_nfe)) || txt(n.numero)).filter(Boolean).join("; ")}
               </span>
             )}
           </div>
