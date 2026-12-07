@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.28] — 2026-12-07
+
 ## Correções
 - **Notas de beneficiamento em São Paulo** eram rejeitadas pela SEFAZ por falta do **código de benefício fiscal (cBenef)** no material que volta ao cliente. Agora, em SP, a nota sai com o código **SP054020** (art. 402 do RICMS/SP) quando a Configuração Fiscal não informa outro. Vale também para a remessa para industrialização.
 - Em São Paulo, a prévia da NF-e passa a avisar **antes de transmitir** quando falta o cBenef, em vez de a nota ser rejeitada pela SEFAZ.
