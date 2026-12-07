@@ -316,13 +316,13 @@ export function Vfis0100Page(): JSX.Element {
                 <label className="erp-label">cBenef do diferimento</label>
                 <input className="erp-input" maxLength={10} value={form.cbenef_diferimento} placeholder="ex.: PR830001"
                   onChange={(e) => setField("cbenef_diferimento", e.target.value.toUpperCase())} />
-                <span className="erp-field-hint">Código de benefício que a SEFAZ exige na venda com diferimento (CST 51). No Paraná: PR830001.</span>
+                <span className="erp-field-hint">Código de benefício que a SEFAZ exige na venda com diferimento (CST 51). No Paraná: PR830001. No beneficiamento em São Paulo, vazio usa SP054020.</span>
               </div>
               <div className="erp-field erp-c4">
                 <label className="erp-label">cBenef da suspensão</label>
-                <input className="erp-input" maxLength={10} value={form.cbenef_suspensao} placeholder="confirme com o contador"
+                <input className="erp-input" maxLength={10} value={form.cbenef_suspensao} placeholder="Em São Paulo, vazio usa SP054020"
                   onChange={(e) => setField("cbenef_suspensao", e.target.value.toUpperCase())} />
-                <span className="erp-field-hint">Código de benefício do material que volta ao cliente no beneficiamento (CST 50), na UF que o exige.</span>
+                <span className="erp-field-hint">Código de benefício do material que volta ao cliente no beneficiamento e da remessa para industrialização (CST 50), na UF que o exige. Em São Paulo, vazio usa SP054020 (art. 402 do RICMS/SP); confirme com o contador.</span>
               </div>
               <div className="erp-field erp-c12">
                 <label className="erp-label">Texto legal da nota de retorno de industrialização</label>
