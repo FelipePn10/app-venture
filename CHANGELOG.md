@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## Melhorias
+- **Beneficiamento**: a nota de devolução ao cliente passa a citar a **nota fiscal de entrada** nos dados adicionais, pelo número, no mesmo texto que a Usimac já usava (ex.: "RETORNO REF NF 17242").
+- **Prévia do DANFE**: a nota referenciada aparece como "NF-e 17242, série 2", e não mais como a chave de acesso de 44 dígitos.
+- **Pedido de Venda** (VVND0200): a **condição de pagamento** pode ser trocada no pedido já gravado, até ele ser faturado. A troca fica no histórico do pedido; se o pedido já estava confirmado, o crédito do cliente é conferido de novo com a condição nova.
+- **Beneficiamento** (VBEN0100): para **cobrar o serviço**, a remessa precisa ter o pedido de beneficiamento vinculado (botão **Vincular pedido**) — é dele que vem a condição de pagamento da nota. Sem pedido, só dá para emitir a nota **sem serviço** (sobra e sucata).
+
+## Correções
+- **Prévia da NF-e**: o aviso de nota sem condição de pagamento indicava o Cadastro de Cliente (VCLI0500), que não tem mais esse campo. Agora indica o Pedido de Venda (VVND0200) e, na nota de beneficiamento sem pedido, o botão Vincular pedido da VBEN0100.
+
 ## [v1.19.28] — 2026-12-07
 
 ## Correções

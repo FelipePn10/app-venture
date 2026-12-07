@@ -18,6 +18,7 @@ import {
   cancelSalesOrderItem,
   updateSalesOrderItem,
   setSalesOrderCustomerPO,
+  setSalesOrderPaymentTerm,
   PRESENCE_INDICATORS,
 } from "@/services/salesOrderService";
 import { errMessage, parseNum, parseStr } from "@/services/fiscalShared";
@@ -192,6 +193,14 @@ export function Vvnd0200Page(): JSX.Element {
     await setSalesOrderCustomerPO(selected.code, po.trim());
     await refreshSelected(selected.code);
     setFeedback({ type: "success", message: po.trim() ? "Pedido de compra do cliente gravado." : "Pedido de compra do cliente removido." });
+  });
+  const alterarCondicao = (cond: number | undefined) => run(async () => {
+    if (!selected?.code || !cond || cond === selected.payment_term_code) return;
+    const r = await setSalesOrderPaymentTerm(selected.code, cond);
+    await refreshSelected(selected.code);
+    setFeedback(r.bloqueado_por_credito
+      ? { type: "info", message: "Condição de pagamento trocada. Com ela o pedido passou do limite de crédito do cliente e foi bloqueado: libere na análise de crédito." }
+      : { type: "success", message: "Condição de pagamento trocada. A nota do pedido já sai com ela." });
   });
   // Prazo possível (promessa de entrega): o saldo das linhas contra o estoque,
   // o que já vai entrar e a reposição pela estrutura — sem gravar nada.
@@ -569,7 +578,7 @@ export function Vvnd0200Page(): JSX.Element {
                         <div className="erp-field erp-c3"><label className="erp-label">Nº do pedido</label><input className="erp-input strong" value={selected.order_number ?? selected.code ?? ""} readOnly /></div>
                         <div className="erp-field erp-c3"><label className="erp-label">Estabelecimento</label><LookupField value={selected.enterprise_code} loader={loadEstablishments} entityLabel="estabelecimento" disabled clearable={false} onChange={() => undefined} /></div>
                         <div className="erp-field erp-c3"><label className="erp-label">Cliente</label><div className="erp-input"><EntityName code={selected.customer_code} loader={loadCustomers} prefix="Cliente" /></div></div>
-                        <div className="erp-field erp-c3"><label className="erp-label">Cond. pagamento</label><input className="erp-input num" value={selected.payment_term_code ?? ""} readOnly /></div>
+                        <div className="erp-field erp-c3"><label className="erp-label">Cond. pagamento</label><LookupField value={selected.payment_term_code || undefined} loader={loadPaymentConditions} entityLabel="condição de pagamento" placeholder="Sem condição (à vista)" clearable={false} disabled={busy || selected.status === "F" || selected.status === "CANCELLED"} onChange={(code) => void alterarCondicao(code ?? undefined)} /></div>
                         <div className="erp-field erp-c3"><label className="erp-label">Emissão</label><input className="erp-input" value={selected.emission_date?.slice(0, 10) ?? "—"} readOnly /></div>
                         <div className="erp-field erp-c3"><label className="erp-label">Entrega</label><input className="erp-input" value={selected.delivery_date?.slice(0, 10) ?? "—"} readOnly /></div>
                         <div className="erp-field erp-c3"><label className="erp-label">Comissão %</label><input className="erp-input num" value={selected.commission_pct ?? 0} readOnly /></div>

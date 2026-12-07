@@ -252,6 +252,11 @@ export async function updateSalesOrder(code: number, dto: SalesOrderDTO): Promis
   const { data } = await httpClient.put(`${BASE}/${code}`, dto);
   return parseOrder(data);
 }
+/** Troca só a condição de pagamento (pedido não faturado). Pedido confirmado passa de novo pelo crédito. */
+export async function setSalesOrderPaymentTerm(code: number, payment_term_code: number): Promise<{ bloqueado_por_credito: boolean }> {
+  const { data } = await httpClient.patch(`${BASE}/${code}/payment-term`, { payment_term_code });
+  return { bloqueado_por_credito: data?.bloqueado_por_credito === true };
+}
 /** Informa ou corrige só o pedido de compra do cliente (pedido não faturado). */
 export async function setSalesOrderCustomerPO(code: number, customer_po_number: string): Promise<void> {
   await httpClient.patch(`${BASE}/${code}/customer-po`, { customer_po_number });
