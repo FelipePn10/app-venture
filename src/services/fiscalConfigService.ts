@@ -37,6 +37,8 @@ export interface FiscalConfig {
   cbenef_diferimento: string;
   cbenef_suspensao: string;
   obs_retorno_industrializacao: string;
+  /** Texto legal da nota de retorno sem serviço (só sobra e sucata, CFOP 5903). */
+  obs_retorno_sem_servico: string;
   focus_nfe_configured: boolean;
   focus_nfe_token?: string;
   focus_nfe_ambiente: FocusAmbiente;
@@ -90,6 +92,7 @@ function parseConfig(raw: unknown): FiscalConfig {
     cbenef_diferimento: parseStr(o, 'cbenef_diferimento', 'CBenefDiferimento'),
     cbenef_suspensao: parseStr(o, 'cbenef_suspensao', 'CBenefSuspensao'),
     obs_retorno_industrializacao: parseStr(o, 'obs_retorno_industrializacao', 'ObsRetornoIndustrializacao'),
+    obs_retorno_sem_servico: parseStr(o, 'obs_retorno_sem_servico', 'ObsRetornoSemServico'),
     focus_nfe_configured: parseBool(o, 'focus_nfe_configured', 'FocusNfeConfigured'),
     focus_nfe_token: parseStr(o, 'focus_nfe_token', 'FocusNfeToken'),
     focus_nfe_ambiente: (amb === 'producao' ? 'producao' : 'homologacao') as FocusAmbiente,

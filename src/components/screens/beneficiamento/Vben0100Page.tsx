@@ -122,6 +122,8 @@ export function Vben0100Page(): JSX.Element {
   const [servico, setServico] = useState({ codigo_item: "", descricao: "", unidade: "", quantidade: "", valor_unitario: "" });
   const [aDevolver, setADevolver] = useState<Record<number, { qtd: string; tipo: MovementType }>>({});
   const [serie, setSerie] = useState("1");
+  // Nota que só devolve sobra e sucata (5903), sem cobrar serviço.
+  const [semServico, setSemServico] = useState(false);
   const [nota, setNota] = useState<FaturamentoDTO | null>(null);
   const [historico, setHistorico] = useState<AuditEventDTO[] | null>(null);
 
@@ -180,7 +182,14 @@ export function Vben0100Page(): JSX.Element {
       quantidade: paraCampo(p.servico.quantidade), valor_unitario: paraCampo(p.servico.valor_unitario),
     });
     setADevolver(Object.fromEntries(p.devolucoes.map((d) => [d.remittance_item_id, { qtd: paraCampo(d.quantity), tipo: (d.movement_type ?? "RETURN") as MovementType }])));
+    setSemServico(false);
   }, []);
+
+  /** Sem serviço o processado (5902) não pode voltar: as linhas propostas como processado viram sobra. */
+  const alternarSemServico = (ligar: boolean) => {
+    setSemServico(ligar);
+    if (ligar) setADevolver((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => [id, v.tipo === "RETURN" ? { ...v, tipo: "LEFTOVER" as MovementType } : v])));
+  };
 
   useEffect(() => {
     if (!sel) return;
@@ -450,17 +459,23 @@ export function Vben0100Page(): JSX.Element {
       .filter(([, v]) => n(paraApi(v.qtd)) > 0)
       .map(([id, v]) => ({ remittance_item_id: Number(id), quantity: paraApi(v.qtd), movement_type: v.tipo }));
     if (devolucoes.length === 0) {
-      setFeedback({ type: "error", message: "A nota de beneficiamento devolve o material do cliente junto com o serviço: informe o que retorna." });
+      setFeedback({ type: "error", message: semServico
+        ? "Informe a sobra ou a sucata que retorna ao cliente."
+        : "A nota de beneficiamento devolve o material do cliente junto com o serviço: informe o que retorna." });
       return;
     }
-    if (!proposta?.sales_order && !paraApi(servico.valor_unitario)) {
+    if (semServico && devolucoes.some((d) => d.movement_type === "RETURN")) {
+      setFeedback({ type: "error", message: "Na nota sem serviço só voltam sobra e sucata (5903). O processado (5902) volta com a cobrança do serviço." });
+      return;
+    }
+    if (!semServico && !proposta?.sales_order && !paraApi(servico.valor_unitario)) {
       setFeedback({ type: "error", message: "Informe o valor do serviço de beneficiamento." });
       return;
     }
     void run(async () => {
       // O destinatário não é montado aqui: o servidor resolve pelo cadastro do
       // cliente da remessa, pelo mesmo caminho da nota de venda.
-      const emitida = await faturarBeneficiamento(sel.id, {
+      const emitida = await faturarBeneficiamento(sel.id, semServico ? { sem_servico: true, servico: {}, devolucoes, serie: serie.trim() || undefined } : {
         servico: {
           codigo_item: servico.codigo_item.trim() || undefined,
           descricao: servico.descricao.trim() || undefined,
@@ -487,7 +502,7 @@ export function Vben0100Page(): JSX.Element {
   const valorServico = n(paraApi(servico.quantidade)) * n(paraApi(servico.valor_unitario));
   const ABAS: Aba<AbaRemessa>[] = [
     { id: "itens", label: "Itens e movimentos", contador: sel?.itens.length ?? 0 },
-    { id: "faturar", label: "Faturamento", hint: "Nota com o serviço (5124) e a devolução do material (5902/5903)", desabilitada: !sel || fechada(sel) },
+    { id: "faturar", label: "Faturamento", hint: "Nota com o serviço (5124) e a devolução do material (5902/5903), ou só sobra e sucata sem serviço", desabilitada: !sel || fechada(sel) },
     { id: "historico", label: "Histórico e auditoria" },
   ];
 
@@ -648,7 +663,9 @@ export function Vben0100Page(): JSX.Element {
                   <Painel titulo="Nota criada em rascunho" sub={nota.natureza_operacao}
                     acoes={<button className="erp-btn erp-btn-sm" onClick={() => setNota(null)}>Novo faturamento</button>}>
                     <Kpis itens={[
-                      { label: "Serviço (cobrado)", value: num(n(nota.valor_servico), 2), hint: "vira duplicata e receita", tom: "info" },
+                      n(nota.valor_servico) > 0
+                        ? { label: "Serviço (cobrado)", value: num(n(nota.valor_servico), 2), hint: "vira duplicata e receita", tom: "info" }
+                        : { label: "Serviço", value: "sem cobrança", hint: "nota só de sobra e sucata: não gera duplicata", tom: "info" },
                       { label: "Material devolvido", value: num(n(nota.valor_material), 2), hint: "volta ao cliente, não é cobrado" },
                       { label: "Total da nota", value: num(n(nota.valor_total), 2) },
                       { label: "Saldo ainda aqui", value: num(n(nota.saldo_restante), 4), tom: n(nota.saldo_restante) > 0 ? "warn" : "ok" },
@@ -661,11 +678,17 @@ export function Vben0100Page(): JSX.Element {
                           <td className="num">{l.cst_pis ? num(n(l.valor_pis), 2) : "—"}</td><td className="num">{l.cst_cofins ? num(n(l.valor_cofins), 2) : "—"}</td></tr>
                       ))}</tbody>
                     </table>
-                    <p className="erp-note" style={{ marginTop: 10 }}>Dados adicionais: {nota.observacao}<br />A nota está em <strong>rascunho</strong>: use <strong>Transmitir</strong>, acima, ou a tela de notas fiscais de saída. Ao ser autorizada, a linha do pedido é dada por atendida e a cobrança considera <strong>só o serviço</strong>.</p>
+                    <p className="erp-note" style={{ marginTop: 10 }}>Dados adicionais: {nota.observacao}<br />A nota está em <strong>rascunho</strong>: use <strong>Transmitir</strong>, acima, ou a tela de notas fiscais de saída. {n(nota.valor_servico) > 0
+                      ? <>Ao ser autorizada, a linha do pedido é dada por atendida e a cobrança considera <strong>só o serviço</strong>.</>
+                      : <>Nota <strong>sem cobrança</strong>: sai como "sem pagamento", não gera duplicata nem conta a receber e não mexe no pedido de beneficiamento.</>}</p>
                   </Painel>
                 ) : !proposta ? <Vazio titulo="Carregando o faturamento…" /> : (<>
                   {proposta.aviso && <div className="erp-feedback info" role="status">{proposta.aviso.charAt(0).toUpperCase() + proposta.aviso.slice(1)}</div>}
-                  {proposta.sales_order ? (
+                  <label className="erp-check" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input type="checkbox" checked={semServico} onChange={(e) => alternarSemServico(e.target.checked)} />
+                    <span><strong>Nota sem serviço</strong> — só devolve sobra e sucata (CFOP 5903), sem cobrar o cliente</span>
+                  </label>
+                  {semServico ? null : proposta.sales_order ? (
                     <Painel titulo={`Pedido de beneficiamento ${proposta.sales_order.order_number}`} sub="escolha a linha do serviço que esta nota fatura" flush>
                       <table className="erp-grid">
                         <thead><tr><th></th><th>Linha</th><th>Serviço</th><th>UM</th><th className="num">Pedida</th><th className="num">Atendida</th><th className="num">Em outra nota</th><th className="num">Saldo</th><th className="num">Preço</th></tr></thead>
@@ -689,7 +712,7 @@ export function Vben0100Page(): JSX.Element {
                     </Painel>
                   )}
 
-                  <Painel titulo="Serviço — CFOP 5124" sub={valorServico > 0 ? `valor do serviço: ${num(valorServico, 2)}` : undefined}>
+                  {!semServico && <Painel titulo="Serviço — CFOP 5124" sub={valorServico > 0 ? `valor do serviço: ${num(valorServico, 2)}` : undefined}>
                     <div className="erp-fieldset-body" style={{ padding: 0 }}>
                       <div className="erp-field erp-c5"><label className="erp-label erp-req" htmlFor="ben-serv-desc">Descrição do serviço</label>
                         <input id="ben-serv-desc" className="erp-input" value={servico.descricao} placeholder={proposta.sales_order ? "da linha do pedido" : "SERVICO INDUSTRIALIZACAO"} onChange={(e) => setServico((p) => ({ ...p, descricao: e.target.value }))} /></div>
@@ -702,9 +725,9 @@ export function Vben0100Page(): JSX.Element {
                       <div className="erp-field erp-c2"><label className="erp-label erp-req" htmlFor="ben-serv-vlr">Valor unitário</label>
                         <input id="ben-serv-vlr" className="erp-input num" inputMode="decimal" value={servico.valor_unitario} onChange={(e) => setServico((p) => ({ ...p, valor_unitario: e.target.value }))} /></div>
                     </div>
-                  </Painel>
+                  </Painel>}
 
-                  <Painel titulo="Devolução do material — CFOP 5902 / 5903" sub="proposta: o saldo inteiro de cada linha" flush>
+                  <Painel titulo={semServico ? "Devolução de sobra e sucata — CFOP 5903" : "Devolução do material — CFOP 5902 / 5903"} sub="proposta: o saldo inteiro de cada linha" flush>
                     <table className="erp-grid">
                       <thead><tr><th>Item do cliente</th><th>Descrição</th><th>UM</th><th className="num">Saldo aqui</th><th>Devolver nesta nota</th><th>Como</th></tr></thead>
                       <tbody>
@@ -713,10 +736,10 @@ export function Vben0100Page(): JSX.Element {
                             <td>{item.customer_item_code}</td><td>{item.description}</td><td>{item.uom}</td>
                             <td className="num">{num(n(item.balance_qty), 4)}</td>
                             <td><input className="erp-cell-input num" inputMode="decimal" aria-label={`Devolver ${item.customer_item_code}`} value={aDevolver[item.id]?.qtd ?? ""}
-                              onChange={(e) => setADevolver((p) => ({ ...p, [item.id]: { qtd: e.target.value, tipo: p[item.id]?.tipo ?? "RETURN" } }))} /></td>
-                            <td><select className="erp-cell-input" style={{ minWidth: 175 }} aria-label={`Como devolver ${item.customer_item_code}`} value={aDevolver[item.id]?.tipo ?? "RETURN"}
+                              onChange={(e) => setADevolver((p) => ({ ...p, [item.id]: { qtd: e.target.value, tipo: p[item.id]?.tipo ?? (semServico ? "LEFTOVER" : "RETURN") } }))} /></td>
+                            <td><select className="erp-cell-input" style={{ minWidth: 175 }} aria-label={`Como devolver ${item.customer_item_code}`} value={aDevolver[item.id]?.tipo ?? (semServico ? "LEFTOVER" : "RETURN")}
                               onChange={(e) => setADevolver((p) => ({ ...p, [item.id]: { qtd: p[item.id]?.qtd ?? "", tipo: e.target.value as MovementType } }))}>
-                              <option value="RETURN">Processado — 5902</option>
+                              {!semServico && <option value="RETURN">Processado — 5902</option>}
                               <option value="LEFTOVER">Sobra — 5903</option>
                               <option value="SCRAP">Sucata — 5903</option>
                             </select></td>
@@ -729,7 +752,9 @@ export function Vben0100Page(): JSX.Element {
                   <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                     <label className="erp-label" htmlFor="ben-serie" style={{ margin: 0 }}>Série</label>
                     <input id="ben-serie" className="erp-input" style={{ width: 70 }} value={serie} onChange={(e) => setSerie(e.target.value)} />
-                    <span className="erp-field-hint" style={{ flex: 1 }}>ICMS diferido no serviço e suspenso no material; PIS e COFINS só sobre o serviço. CFOP e tributação vêm das regras fiscais. A cobrança (duplicata e conta a receber) é só do serviço.</span>
+                    <span className="erp-field-hint" style={{ flex: 1 }}>{semServico
+                      ? "ICMS suspenso na sobra e na sucata, sem PIS e COFINS. A nota sai sem cobrança: não gera duplicata nem conta a receber."
+                      : "ICMS diferido no serviço e suspenso no material; PIS e COFINS só sobre o serviço. CFOP e tributação vêm das regras fiscais. A cobrança (duplicata e conta a receber) é só do serviço."}</span>
                     <button className="erp-btn erp-btn-primary" onClick={faturar} disabled={busy || sel.blocked}>{busy && <span className="erp-spin" />}Gerar nota</button>
                   </div>
                 </>))}
