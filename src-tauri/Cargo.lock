@@ -920,7 +920,7 @@ dependencies = [
 
 [[package]]
 name = "erp_venture_desktop"
-version = "1.19.26"
+version = "1.19.27"
 dependencies = [
  "serde_json",
  "tauri",
