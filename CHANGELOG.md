@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.29] — 2026-12-07
+
 ## Melhorias
 - **Beneficiamento**: a nota de devolução ao cliente passa a citar a **nota fiscal de entrada** nos dados adicionais, pelo número, no mesmo texto que a Usimac já usava (ex.: "RETORNO REF NF 17242").
 - **Prévia do DANFE**: a nota referenciada aparece como "NF-e 17242, série 2", e não mais como a chave de acesso de 44 dígitos.
