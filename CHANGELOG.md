@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## Novidades
+- **Beneficiamento — nota só de sobra e sucata, sem cobrar serviço** (VBEN0100): na aba Faturamento, marque **Nota sem serviço** para devolver ao cliente apenas a sobra ou a sucata (CFOP 5903). A nota sai sem cobrança: não gera duplicata nem conta a receber e não mexe no pedido de beneficiamento. O material processado continua voltando na nota com o serviço.
+- **Configuração Fiscal** (VFIS0100): novo campo **Texto legal da nota de retorno sem serviço**. Em São Paulo, vazio usa o art. 402 do RICMS/SP; nas demais UFs é obrigatório para emitir essa nota.
+
+## Correções
+- Devolver **sucata** na nota de beneficiamento deixava a nota em rascunho sem baixar o saldo do cliente. Agora a nota é gerada e o saldo baixado normalmente.
+- Gerar de novo o faturamento com quantidades diferentes enquanto há uma nota em rascunho agora avisa para transmitir ou descartar o rascunho, em vez de reaproveitar a nota antiga com outro conteúdo.
+- A prévia da nota que não cobra nada mostra **sem cobrança** em vez de "à vista".
+
 ## [v1.19.26] — 2026-12-03
 
 ## Novidades

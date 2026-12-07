@@ -229,6 +229,8 @@ export interface PedidoDeFaturamento {
    * linha do pedido, e a quantidade não pode passar do saldo da linha. A linha é
    * obrigatória só quando o pedido tem mais de uma com saldo.
    */
+  /** Nota que só devolve sobra e sucata (5903), sem cobrar serviço: `servico` vai vazio. */
+  sem_servico?: boolean;
   servico: {
     codigo_item?: string;
     descricao?: string;

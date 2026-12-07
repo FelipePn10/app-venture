@@ -39,6 +39,7 @@ const EMPTY: FiscalConfig = {
   cbenef_diferimento: "",
   cbenef_suspensao: "",
   obs_retorno_industrializacao: "",
+  obs_retorno_sem_servico: "",
   focus_nfe_configured: false,
   focus_nfe_token: "",
   focus_nfe_ambiente: "homologacao",
@@ -329,6 +330,13 @@ export function Vfis0100Page(): JSX.Element {
                   placeholder="Em São Paulo, vazio usa a Portaria CAT 22/2007"
                   onChange={(e) => setField("obs_retorno_industrializacao", e.target.value)} />
                 <span className="erp-field-hint">Sai nos dados adicionais da nota de beneficiamento. Fora de São Paulo é obrigatório: sem ele a nota não é gerada.</span>
+              </div>
+              <div className="erp-field erp-c12">
+                <label className="erp-label">Texto legal da nota de retorno sem serviço</label>
+                <textarea className="erp-input" rows={2} value={form.obs_retorno_sem_servico}
+                  placeholder="Em São Paulo, vazio usa o art. 402 do RICMS/SP"
+                  onChange={(e) => setField("obs_retorno_sem_servico", e.target.value)} />
+                <span className="erp-field-hint">Sai na nota de beneficiamento que só devolve sobra e sucata, sem cobrar serviço. Não há diferimento nessa nota, só a suspensão. Fora de São Paulo é obrigatório.</span>
               </div>
               <div className="erp-field erp-c3">
                 <label className="erp-label">Juros ao mês (%)</label>
