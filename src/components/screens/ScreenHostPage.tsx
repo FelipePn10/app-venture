@@ -1,4 +1,4 @@
-import { useMemo, useEffect, lazy, Suspense } from "react";
+import { useMemo, useEffect, useState, lazy, Suspense } from "react";
 import { useParams } from "react-router-dom";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -147,6 +147,9 @@ const OperationalRoutinePage = lazy(() => import("./OperationalRoutinePage").the
 import { EntityLookupAssist } from "@/components/ui/EntityLookupAssist";
 // Catálogo de dados, não componente: continua import estático.
 import { OPERATIONAL_ROUTINES } from "./operationalRoutines";
+import { useAcessoStore } from "@/store/acessoStore";
+import { useAuthStore } from "@/store/authStore";
+import { ERP_SCREENS, screensForRole } from "@/types/erpScreen";
 
 /**
  * Rotinas retiradas do catálogo. Elas saíram da busca e do menu, mas um código
@@ -316,7 +319,46 @@ export function ScreenHostPage(): JSX.Element {
     return () => window.removeEventListener("mousedown", onMouseDown, true);
   }, []);
 
+  // A janela de rotina (Tauri) tem memória própria: as permissões do painel não
+  // chegam aqui. Sem carregá-las, o perfil restrito via os botões habilitados e
+  // abria pela rota direta rotina fora do perfil (o backend recusava com 403).
+  const role = useAuthStore((s) => s.user?.role);
+  const acesso = useAcessoStore((s) => s.acesso);
+  const carregarAcesso = useAcessoStore((s) => s.carregar);
+  // Sem conseguir ler o perfil, a rotina não abre: perfil desconhecido não é
+  // "sem restrição" (o perfil restrito abria a rotina pela rota direta).
+  const acessoFalhou = useAcessoStore((s) => s.falhou);
+  const [acessoLido, setAcessoLido] = useState(false);
+  useEffect(() => { void carregarAcesso().finally(() => setAcessoLido(true)); }, [carregarAcesso]);
+  const foraDoPerfil = useMemo(() => {
+    if (!code || !ERP_SCREENS.some((s) => s.code === code)) return false;
+    return !screensForRole(ERP_SCREENS, role, acesso).some((s) => s.code === code);
+  }, [code, role, acesso]);
+
   const screen = useMemo(() => {
+    if (acessoFalhou) {
+      return (
+        <main className="screen-layout">
+          <header>
+            <h1>{code}</h1>
+            <p>Não foi possível conferir o seu perfil de acesso. Verifique a conexão e tente de novo.</p>
+            <button type="button" className="erp-btn" onClick={() => { setAcessoLido(false); void carregarAcesso().finally(() => setAcessoLido(true)); }}>
+              Tentar de novo
+            </button>
+          </header>
+        </main>
+      );
+    }
+    if (foraDoPerfil) {
+      return (
+        <main className="screen-layout">
+          <header>
+            <h1>{code}</h1>
+            <p>O seu perfil de acesso não inclui esta rotina. Peça ao administrador para liberá-la.</p>
+          </header>
+        </main>
+      );
+    }
     if (code && code in SCREEN_REGISTRY) {
       return SCREEN_REGISTRY[code];
     }
@@ -328,21 +370,25 @@ export function ScreenHostPage(): JSX.Element {
         </header>
       </main>
     );
-  }, [code]);
+  }, [code, foraDoPerfil, acessoFalhou, carregarAcesso]);
+
+  const carregando = (
+    <div className="screen-host-carregando">
+      <span className="erp-spin" />
+      <span>Abrindo {code ?? "a rotina"}…</span>
+    </div>
+  );
 
   return (
     <div className="screen-host" style={{ position: "relative" }}>
       {/* A tela chega por `import()`: o intervalo entre abrir a janela e o
           arquivo carregar precisa dizer que está carregando, senão a janela
           pisca vazia e parece que a rotina não existe. */}
-      <Suspense fallback={
-        <div className="screen-host-carregando">
-          <span className="erp-spin" />
-          <span>Abrindo {code ?? "a rotina"}…</span>
-        </div>
-      }>
-        {screen}
-      </Suspense>
+      {acessoLido ? (
+        <Suspense fallback={carregando}>
+          {screen}
+        </Suspense>
+      ) : carregando}
       <EntityLookupAssist />
 
       <span className="screen-host-routine-code" aria-label={`Rotina ${code ?? "desconhecida"}`}>

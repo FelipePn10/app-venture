@@ -197,9 +197,14 @@ async function loginWithApi(payload: LoginPayload): Promise<AuthResponse> {
         );
       }
 
+      // 401 é senha/usuário errado, não campo errado: tentar os outros nomes
+      // gastava 4 vezes o limite de login do IP e derrubava os colegas (429).
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        throw new Error('E-mail ou senha incorretos.');
+      }
       if (
         !axios.isAxiosError(error) ||
-        ![400, 401, 404, 422].includes(error.response?.status ?? 0)
+        ![400, 404, 422].includes(error.response?.status ?? 0)
       ) {
         throw error;
       }

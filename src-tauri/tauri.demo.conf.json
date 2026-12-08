@@ -1,7 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ERP Venture (Demo)",
+  "identifier": "com.venture.erp.demo",
   "build": {
     "beforeDevCommand": "npm run dev:demo",
     "beforeBuildCommand": "npm run build:demo"
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false
   }
 }

@@ -41,7 +41,11 @@ httpClient.interceptors.response.use(
   (response) => {
     const aviso = response.headers?.['x-item-aviso'];
     if (typeof aviso === 'string' && aviso) {
-      window.dispatchEvent(new CustomEvent<string>(ITEM_AVISO_EVENT, { detail: decodeURIComponent(aviso.replace(/\+/g, ' ')) }));
+      // Um % solto no aviso faria o decodeURIComponent lançar e quebrar uma
+      // resposta 200; nesse caso o aviso vai como veio.
+      let texto = aviso.replace(/\+/g, ' ');
+      try { texto = decodeURIComponent(texto); } catch { /* mantém o texto cru */ }
+      window.dispatchEvent(new CustomEvent<string>(ITEM_AVISO_EVENT, { detail: texto }));
     }
     return response;
   },

@@ -9,6 +9,8 @@ import { pathToFileURL } from 'node:url';
 const FALLBACK = 'Consulte o CHANGELOG e a documentação da versão antes de instalar.';
 const tag = (process.argv[2] ?? '').trim();
 
+const CODIGO_DE_TELA_ENTRE_PARENTESES = /\s*\((?:V[A-Z]{2,4}\d{4}[\s,/e]*)+\)/g;
+
 export function extractReleaseNotes(requestedTag, markdown) {
   const tag = (requestedTag ?? '').trim();
   if (!tag) return FALLBACK;
@@ -32,7 +34,9 @@ export function extractReleaseNotes(requestedTag, markdown) {
     if (/^##\s+\[v?[^\]]+\]/.test(lines[i])) break;
     body.push(lines[i]);
   }
-  const text = body.join('\n').trim();
+  // O painel Novidades é para o usuário: o código interno da tela ("(VVND0200)")
+  // sai das notas, como em todo o manual.
+  const text = body.join('\n').replace(CODIGO_DE_TELA_ENTRE_PARENTESES, '').trim();
   return text || FALLBACK;
 }
 

@@ -28,9 +28,10 @@ export { getClientVersion } from '@/services/clientVersion';
 
 export async function checkDesktopUpdate(): Promise<Update | null> {
   if (!isTauri()) return null;
-  // O ambiente de TREINAMENTO nunca se auto-atualiza: o catálogo do updater é o
-  // de produção, e instalar aquele build tiraria a turma do ambiente isolado.
-  if (import.meta.env.MODE === 'training') return null;
+  // Só o build de produção se auto-atualiza: o catálogo do updater é o de
+  // produção, e instalá-lo no treinamento ou na demo tiraria a máquina do
+  // ambiente isolado.
+  if (import.meta.env.MODE !== 'production') return null;
   return check();
 }
 

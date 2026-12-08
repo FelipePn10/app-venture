@@ -186,9 +186,25 @@ export function Vben0100Page(): JSX.Element {
   }, []);
 
   /** Sem serviço o processado (5902) não pode voltar: as linhas propostas como processado viram sobra. */
+  // Linhas que "Nota sem serviço" trocou de retorno (5902) para sobra (5903):
+  // desmarcar devolve só essas, senão a nota com serviço sairia com 5903.
+  const trocadasPeloSemServico = useRef<Set<string>>(new Set());
   const alternarSemServico = (ligar: boolean) => {
     setSemServico(ligar);
-    if (ligar) setADevolver((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => [id, v.tipo === "RETURN" ? { ...v, tipo: "LEFTOVER" as MovementType } : v])));
+    if (ligar) {
+      const trocadas = new Set<string>();
+      setADevolver((p) => Object.fromEntries(Object.entries(p).map(([id, v]) => {
+        if (v.tipo !== "RETURN") return [id, v];
+        trocadas.add(id);
+        return [id, { ...v, tipo: "LEFTOVER" as MovementType }];
+      })));
+      trocadasPeloSemServico.current = trocadas;
+      return;
+    }
+    const trocadas = trocadasPeloSemServico.current;
+    trocadasPeloSemServico.current = new Set();
+    setADevolver((p) => Object.fromEntries(Object.entries(p).map(([id, v]) =>
+      [id, trocadas.has(id) && v.tipo === "LEFTOVER" ? { ...v, tipo: "RETURN" as MovementType } : v])));
   };
 
   useEffect(() => {

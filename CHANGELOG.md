@@ -2,16 +2,27 @@
 
 ## Unreleased
 
+## Correções
+- **Acesso pelo navegador e tablet** (ex.: o posto de apontamento no chão de fábrica): o app aberto fora do instalador era recusado com "Atualização necessária" em tudo, inclusive no login. Agora ele se identifica pela própria versão.
+- **Login**: uma senha errada contava como quatro tentativas e, com vários colegas atrás do mesmo endereço de internet, esgotava o limite de login de todos. Agora é uma tentativa só, com a mensagem "E-mail ou senha incorretos".
+- **Beneficiamento**: marcar e desmarcar **Nota sem serviço** deixava as linhas como sobra (5903); agora voltam a processado (5902).
+- **Pedido de Venda**: se o pedido passou do limite de crédito com a condição nova e a liberação não chegou a ser pedida, escolher a mesma condição de novo pede a liberação.
+- **Pedido de Venda**: se a troca da condição de pagamento der erro, o pedido é recarregado e mostra a condição e a situação que ficaram gravadas.
+- **Rotinas em janela própria**: carregam o perfil de acesso do usuário — os botões restritos (ex.: aprovação da qualidade) aparecem bloqueados para quem não pode, e rotina fora do perfil não abre pela rota direta. As permissões são limpas ao sair.
+- **Financiamentos**: número do contrato limitado a 50 caracteres (o título da parcela leva "nº/total"); a busca também encontra pelo nome do fornecedor cadastrado; a lista não fica mais com "carregando" solto depois de gravar ou encerrar.
+- **Versão Demo** do desktop: instalação à parte da de produção (não mistura login e empresa) e sem atualização automática pelo canal de produção.
+- Segurança: o desktop de produção não fala mais com endereços locais; documentos (DANFE, XML) só abrem de endereço https; um aviso do cadastro do item com "%" não quebra mais a resposta.
+
 ## [v1.19.29] — 2026-12-07
 
 ## Melhorias
 - **Beneficiamento**: a nota de devolução ao cliente passa a citar a **nota fiscal de entrada** nos dados adicionais, pelo número, no mesmo texto que a Usimac já usava (ex.: "RETORNO REF NF 17242").
 - **Prévia do DANFE**: a nota referenciada aparece como "NF-e 17242, série 2", e não mais como a chave de acesso de 44 dígitos.
-- **Pedido de Venda** (VVND0200): a **condição de pagamento** pode ser trocada no pedido já gravado, até ele ser faturado. A troca fica no histórico do pedido; se o pedido já estava confirmado, o crédito do cliente é conferido de novo com a condição nova.
-- **Beneficiamento** (VBEN0100): para **cobrar o serviço**, a remessa precisa ter o pedido de beneficiamento vinculado (botão **Vincular pedido**) — é dele que vem a condição de pagamento da nota. Sem pedido, só dá para emitir a nota **sem serviço** (sobra e sucata).
+- **Pedido de Venda**: a **condição de pagamento** pode ser trocada no pedido já gravado, até ele ser faturado. A troca fica no histórico do pedido; se o pedido já estava confirmado, o crédito do cliente é conferido de novo com a condição nova.
+- **Beneficiamento**: para **cobrar o serviço**, a remessa precisa ter o pedido de beneficiamento vinculado (botão **Vincular pedido**) — é dele que vem a condição de pagamento da nota. Sem pedido, só dá para emitir a nota **sem serviço** (sobra e sucata).
 
 ## Correções
-- **Prévia da NF-e**: o aviso de nota sem condição de pagamento indicava o Cadastro de Cliente (VCLI0500), que não tem mais esse campo. Agora indica o Pedido de Venda (VVND0200) e, na nota de beneficiamento sem pedido, o botão Vincular pedido da VBEN0100.
+- **Prévia da NF-e**: o aviso de nota sem condição de pagamento indicava o Cadastro de Cliente, que não tem mais esse campo. Agora indica o Pedido de Venda e, na nota de beneficiamento sem pedido, o botão Vincular pedido da tela de Beneficiamento.
 
 ## [v1.19.28] — 2026-12-07
 
