@@ -1,6 +1,10 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { readFileSync } from 'fs';
+
+// Versão do bundle: o navegador (fora do Tauri) manda esta no X-ERP-Client-Version.
+const appVersion: string = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')).version;
 
 function getRoutePrefix(routePath: string | undefined): string | null {
   if (!routePath) return null;
@@ -59,6 +63,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    define: { __APP_VERSION__: JSON.stringify(appVersion) },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),

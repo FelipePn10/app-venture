@@ -195,11 +195,15 @@ export function Vvnd0200Page(): JSX.Element {
     setFeedback({ type: "success", message: po.trim() ? "Pedido de compra do cliente gravado." : "Pedido de compra do cliente removido." });
   });
   const alterarCondicao = (cond: number | undefined) => run(async () => {
-    if (!selected?.code || !cond || cond === selected.payment_term_code) return;
-    const r = await setSalesOrderPaymentTerm(selected.code, cond);
-    await refreshSelected(selected.code);
+    // Pedido bloqueado: a mesma condição vai ao servidor, que reabre a liberação de crédito se ela faltou.
+    if (!selected?.code || !cond || (cond === selected.payment_term_code && !selected.is_blocked)) return;
+    const code = selected.code;
+    // Com erro também recarrega: a troca pode ter gravado e bloqueado o pedido antes
+    // de a liberação falhar, e a tela mostraria a condição e a situação antigas.
+    const r = await setSalesOrderPaymentTerm(code, cond).catch(async (e) => { await refreshSelected(code).catch(() => undefined); throw e; });
+    await refreshSelected(code);
     setFeedback(r.bloqueado_por_credito
-      ? { type: "info", message: "Condição de pagamento trocada. Com ela o pedido passou do limite de crédito do cliente e foi bloqueado: libere na análise de crédito." }
+      ? { type: "info", message: "Com esta condição o pedido passa do limite de crédito do cliente e está bloqueado: a liberação foi pedida na análise de crédito." }
       : { type: "success", message: "Condição de pagamento trocada. A nota do pedido já sai com ela." });
   });
   // Prazo possível (promessa de entrega): o saldo das linhas contra o estoque,

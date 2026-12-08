@@ -15,6 +15,8 @@ const LIMITE_PARA_RENOVAR_MS = 12 * 60 * 60 * 1000;
  * desenvolvimento, e sem esta trava o app pediria dois tokens a cada abertura.
  */
 let sessaoJaRenovada = false;
+// Saiu: a próxima sessão desta mesma janela tem direito à sua renovação.
+useAuthStore.subscribe((agora, antes) => { if (antes.token && !agora.token) sessaoJaRenovada = false; });
 
 /** Distingue "token recusado" de "não consegui perguntar" (404, rede, 5xx). */
 function isAuthenticationFailure(error: unknown): boolean {

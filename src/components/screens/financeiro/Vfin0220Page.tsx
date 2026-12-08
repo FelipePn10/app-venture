@@ -129,9 +129,9 @@ export function Vfin0220Page(): JSX.Element {
       const f = await criarFinanciamento(form);
       setFeedback({ type: "success", message: `Contrato ${f.numero_contrato} gravado: ${f.quantidade_parcelas} títulos lançados no Contas a Pagar (VFIN0200), total R$ ${moeda(f.total_pagar)}.` });
       setForm(formVazio()); setSimulacao(null); setDetalhe(f); setVisao("detalhe");
-      void carregar();
-    } catch (e) { setFeedback({ type: "error", message: errMessage(e, "Não foi possível gravar o contrato.") }); }
-    finally { setBusy(false); }
+    } catch (e) { setFeedback({ type: "error", message: errMessage(e, "Não foi possível gravar o contrato.") }); setBusy(false); return; }
+    setBusy(false);
+    await carregar();
   }
 
   async function abrir(id: number) {
@@ -149,9 +149,9 @@ export function Vfin0220Page(): JSX.Element {
       const f = await cancelarFinanciamento(alvo.id);
       setDetalhe(f);
       setFeedback({ type: "success", message: `Contrato ${f.numero_contrato} encerrado: ${f.parcelas_canceladas} títulos em aberto cancelados${f.parcelas_pagas ? `; ${f.parcelas_pagas} pagos continuam como estão` : ""}.` });
-      void carregar();
-    } catch (e) { setFeedback({ type: "error", message: errMessage(e, "Não foi possível encerrar o contrato.") }); }
-    finally { setBusy(false); }
+    } catch (e) { setFeedback({ type: "error", message: errMessage(e, "Não foi possível encerrar o contrato.") }); setBusy(false); return; }
+    setBusy(false);
+    await carregar();
   }
 
   const ajudaSistema = SISTEMAS.find((s) => s.value === form.sistema)?.ajuda ?? "";
@@ -182,7 +182,7 @@ export function Vfin0220Page(): JSX.Element {
                 <div className="erp-fieldset-head">Contratos</div>
                 <div className="erp-fieldset-body">
                   <div className="erp-field erp-c6"><label className="erp-label">Buscar</label>
-                    <input className="erp-input" value={busca} placeholder="Contrato, descrição ou credor" onChange={(e) => setBusca(e.target.value)} /></div>
+                    <input className="erp-input" value={busca} placeholder="Contrato, descrição, credor ou fornecedor" onChange={(e) => setBusca(e.target.value)} /></div>
                   <div className="erp-field erp-c3"><label className="erp-label">Situação</label>
                     <select className="erp-input" value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}>
                       <option value="">Todas</option><option value="ATIVO">Ativos</option><option value="QUITADO">Quitados</option><option value="CANCELADO">Cancelados</option>
@@ -212,7 +212,7 @@ export function Vfin0220Page(): JSX.Element {
                   <div className="erp-fieldset-head">Contrato</div>
                   <div className="erp-fieldset-body">
                     <div className="erp-field erp-c3"><label className="erp-label erp-req">Nº do contrato</label>
-                      <input className="erp-input" maxLength={60} value={form.numero_contrato} onChange={(e) => mudar({ numero_contrato: e.target.value })} /></div>
+                      <input className="erp-input" maxLength={50} value={form.numero_contrato} onChange={(e) => mudar({ numero_contrato: e.target.value })} /></div>
                     <div className="erp-field erp-c6"><label className="erp-label erp-req">Descrição</label>
                       <input className="erp-input" maxLength={200} placeholder="Ex.: Centro de usinagem — FINAME" value={form.descricao} onChange={(e) => mudar({ descricao: e.target.value })} /></div>
                     <div className="erp-field erp-c3"><label className="erp-label erp-req">Tipo</label>

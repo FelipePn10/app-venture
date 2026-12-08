@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { type MinhasPermissoes, minhasPermissoes } from '@/services/acessoService';
+import { useAuthStore } from '@/store/authStore';
 
 /**
  * Permissões do usuário na empresa da sessão. Não fica guardada no disco: é
@@ -20,3 +21,11 @@ export const useAcessoStore = create<AcessoState>((set) => ({
   },
   limpar: () => set({ acesso: null }),
 }));
+
+// Saiu ou trocou de usuário: as permissões do anterior não podem ficar na tela
+// (estação compartilhada mostrava, por um instante, os botões do outro perfil).
+useAuthStore.subscribe((agora, antes) => {
+  if (agora.token !== antes.token && (!agora.token || agora.user?.id !== antes.user?.id)) {
+    useAcessoStore.getState().limpar();
+  }
+});

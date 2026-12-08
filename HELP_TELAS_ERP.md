@@ -230,6 +230,7 @@ regra de cada linha.
 | [VPRO0210](#vpro0210--aps--sequenciamento--gantt) | APS — Sequenciamento / Gantt | Sequenciar ordens em capacidade finita (EDD) e visualizar o Gantt por ordem/centro. |
 | [VCUT0100](#vcut0100--plano-de-corte) | Plano de Corte | Otimizar aproveitamento de matéria-prima (nesting 1D/2D/true-shape): demanda, estoque, otimizar, firmar (baixa + retalhos), programa, agenda e export SVG/DXF/PDF. |
 | [VPRO0900](#vpro0900--ordem-de-produção) | Ordem de Produção | Gerir a OF: ciclo OPEN→IN_PROGRESS→COMPLETED→CLOSED, apontamentos, consumos (OUT), conclusão (IN+lote), custo real e sucata. |
+| VPRO0950 | Apontamento no Posto (tablet) | Tela do chão de fábrica para tablet ou celular: lê a etiqueta da etapa, aponta peças boas e refugo com operador e máquina em 3 toques e mostra a baixa automática do material. |
 | [VPRO1000](#vpro1000--ficha-de-produção-da-ferramenta) | Ficha de Produção da Ferramenta | Vincular a série física de ferramenta em cada operação da OF (substituição com histórico) e cadastrar ferramentas/séries com vida útil. |
 | [VPRO1200](#vpro1200--parada-de-máquina) | Parada de Máquina | Terminal de chão de fábrica: registrar que a máquina parou e que voltou, sem digitar horário. |
 
@@ -364,6 +365,10 @@ regra de cada linha.
 | [VAPR0100](#vapr0100--aprovações) | Aprovações | Solicitações por alçada (crédito do pedido, política comercial do orçamento) e políticas de aprovação. |
 | [VADM0200](#vadm0200--perfis-de-acesso) | Perfis de Acesso | Perfis da empresa com permissão por módulo e ação, e os perfis de cada usuário. |
 | [VADM0300](#vadm0300--espaço-para-arquivos) | Espaço para Arquivos | Quanto a empresa usa de espaço com desenhos, modelos 3D e PDFs, o que mais ocupa e a liberação de arquivos de revisões antigas. |
+| VPEN0100 | Central de Pendências | O que o seu perfil tem a resolver hoje: OFs atrasadas, notas a conferir, títulos vencidos, peças paradas no terceiro; cada pendência abre a tela que a resolve. |
+| VADM0800 | Painel de Implantação | Placar do que falta cadastrar para a empresa rodar o ERP inteiro, com o que corrigir e a tela de cada verificação. |
+| VADM0900 | Modo Simulação (treino) | Copia os dados de hoje da empresa para o ambiente de treino, com NF-e em homologação e envios desligados. |
+| VIND0100 | Indicadores Gerenciais | OEE por máquina, giro do estoque, pontualidade de fornecedores e da promessa de entrega, com receita e margem do período (o detalhe da margem fica na VCUS0200). |
 
 ---
 
