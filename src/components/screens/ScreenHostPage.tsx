@@ -325,6 +325,9 @@ export function ScreenHostPage(): JSX.Element {
   const role = useAuthStore((s) => s.user?.role);
   const acesso = useAcessoStore((s) => s.acesso);
   const carregarAcesso = useAcessoStore((s) => s.carregar);
+  // Sem conseguir ler o perfil, a rotina não abre: perfil desconhecido não é
+  // "sem restrição" (o perfil restrito abria a rotina pela rota direta).
+  const acessoFalhou = useAcessoStore((s) => s.falhou);
   const [acessoLido, setAcessoLido] = useState(false);
   useEffect(() => { void carregarAcesso().finally(() => setAcessoLido(true)); }, [carregarAcesso]);
   const foraDoPerfil = useMemo(() => {
@@ -333,6 +336,19 @@ export function ScreenHostPage(): JSX.Element {
   }, [code, role, acesso]);
 
   const screen = useMemo(() => {
+    if (acessoFalhou) {
+      return (
+        <main className="screen-layout">
+          <header>
+            <h1>{code}</h1>
+            <p>Não foi possível conferir o seu perfil de acesso. Verifique a conexão e tente de novo.</p>
+            <button type="button" className="erp-btn" onClick={() => { setAcessoLido(false); void carregarAcesso().finally(() => setAcessoLido(true)); }}>
+              Tentar de novo
+            </button>
+          </header>
+        </main>
+      );
+    }
     if (foraDoPerfil) {
       return (
         <main className="screen-layout">
@@ -354,7 +370,7 @@ export function ScreenHostPage(): JSX.Element {
         </header>
       </main>
     );
-  }, [code, foraDoPerfil]);
+  }, [code, foraDoPerfil, acessoFalhou, carregarAcesso]);
 
   const carregando = (
     <div className="screen-host-carregando">

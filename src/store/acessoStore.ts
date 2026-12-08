@@ -10,16 +10,19 @@ import { useAuthStore } from '@/store/authStore';
  */
 interface AcessoState {
   acesso: MinhasPermissoes | null;
+  /** A última leitura falhou: não se sabe o perfil (diferente de "sem perfil"). */
+  falhou: boolean;
   carregar: () => Promise<void>;
   limpar: () => void;
 }
 
 export const useAcessoStore = create<AcessoState>((set) => ({
   acesso: null,
+  falhou: false,
   carregar: async () => {
-    try { set({ acesso: await minhasPermissoes() }); } catch { set({ acesso: null }); }
+    try { set({ acesso: await minhasPermissoes(), falhou: false }); } catch { set({ acesso: null, falhou: true }); }
   },
-  limpar: () => set({ acesso: null }),
+  limpar: () => set({ acesso: null, falhou: false }),
 }));
 
 // Saiu ou trocou de usuário: as permissões do anterior não podem ficar na tela
