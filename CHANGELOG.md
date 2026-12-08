@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.30] — 2026-12-08
+
 ## Correções
 - **Acesso pelo navegador e tablet** (ex.: o posto de apontamento no chão de fábrica): o app aberto fora do instalador era recusado com "Atualização necessária" em tudo, inclusive no login. Agora ele se identifica pela própria versão.
 - **Login**: uma senha errada contava como quatro tentativas e, com vários colegas atrás do mesmo endereço de internet, esgotava o limite de login de todos. Agora é uma tentativa só, com a mensagem "E-mail ou senha incorretos".
