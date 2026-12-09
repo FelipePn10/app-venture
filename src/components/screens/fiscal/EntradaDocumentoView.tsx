@@ -597,7 +597,7 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
                           <td>
                             <strong>{it.description || "—"}</strong><br />
                             <small style={{ color: "var(--v-text-muted)" }}>
-                              Cód. {it.supplier_item_code || "—"} · NCM {it.ncm || "—"}{it.item_ncm && it.item_ncm.replace(/\D/g, "") !== (it.ncm || "").replace(/\D/g, "") ? ` (cadastro ${it.item_ncm})` : ""} · CFOP {it.cfop}{it.ean ? ` · EAN ${it.ean}` : ""}{it.pedido_compra_xml ? ` · Ped. ${it.pedido_compra_xml}` : ""}
+                              Cód. {it.supplier_item_code || "—"} · NCM {it.ncm || "—"}{it.item_ncm && it.item_ncm.replace(/\D/g, "") !== (it.ncm || "").replace(/\D/g, "") ? ` (cadastro ${it.item_ncm})` : ""} · CFOP da nota {it.cfop}{it.ean ? ` · EAN ${it.ean}` : ""}{it.pedido_compra_xml ? ` · Ped. ${it.pedido_compra_xml}` : ""}
                             </small><br />
                             <small style={{ color: "var(--v-text-muted)" }}>
                               ICMS {money(it.valor_icms)} · IPI {money(it.valor_ipi)}{it.valor_icms_st ? ` · ST ${money(it.valor_icms_st)}` : ""}{it.valor_frete ? ` · Frete ${money(it.valor_frete)}` : ""}
@@ -674,14 +674,14 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
                                     <button className="erp-btn erp-btn-sm" onClick={() => (pedAberto ? setPed(null) : void abrirPedidos(idx))}>{pedAberto ? "Fechar" : "Escolher"}</button>
                                     {!!e.linha && <button className="erp-btn erp-btn-sm" onClick={() => escolherLinha(idx, null)} title="Desfazer o vínculo com o pedido">✕</button>}
                                   </div></div>
-                                <div><label className="erp-label">CFOP entrada</label>
+                                <div><label className="erp-label">CFOP de entrada{it.cfop ? ` (nota: ${it.cfop})` : ""}</label>
                                   <input className="erp-input" style={{ height: 30 }} maxLength={4} value={e.cfop ?? ""} placeholder="auto"
-                                    title={`Calculado pela operação de entrada e pelas UFs; informe só para corrigir. Pode digitar o CFOP da nota (ex.: 5101): o sistema converte para o de entrada (1101). Apague o campo para voltar ao calculado.${it.cfop_entrada_manual ? " Corrigido à mão nesta nota." : ""}`}
+                                    title={`Calculado pela operação de entrada e pelas UFs; informe só para corrigir. O CFOP da nota (o do fornecedor) é de saída e não vai para a escrituração da entrada. Pode digitar o CFOP da nota (ex.: 5101): o sistema converte para o de entrada (1101). Apague o campo para voltar ao calculado.${it.cfop_entrada_manual ? " Corrigido à mão nesta nota." : ""}`}
                                     onChange={(ev) => setItem(idx, { cfop: ev.target.value.replace(/\D/g, ""), cfopManual: true })} /></div>
                               </div>
                             ) : (
                               <small style={{ color: "var(--v-text-muted)" }}>
-                                Operação {it.entry_operation_name ?? (it.entry_operation_code ? `#${it.entry_operation_code}` : "—")} · CFOP entrada {it.cfop_entrada || "—"}{it.cfop_entrada_manual ? " (corrigido)" : ""}
+                                Operação {it.entry_operation_name ?? (it.entry_operation_code ? `#${it.entry_operation_code}` : "—")} · CFOP de entrada {it.cfop_entrada || "—"}{it.cfop_entrada_manual ? " (corrigido)" : ""}{it.cfop ? ` (nota: ${it.cfop})` : ""}
                                 {" "}· Almox. {it.warehouse_name ?? (it.warehouse_id ? `#${it.warehouse_id}` : "—")}
                                 {it.purchase_order_item_code ? ` · Pedido ${it.purchase_order_number ?? it.purchase_order_code ?? "—"}${it.purchase_order_sequence ? ` / item ${it.purchase_order_sequence}` : ""}` : ""}
                                 {" "}· Custo de aquisição {money(it.custo_aquisicao)}
