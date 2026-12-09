@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.31] — 2026-12-09
+
 ## Correções
 - **Entrada de nota fiscal**: a tela mostra o CFOP da nota (o do fornecedor, ex.: 5101) e o CFOP de entrada (ex.: 1101) lado a lado, para conferir com o DANFE. A entrada continua escriturada com o CFOP de entrada, como exige a lei.
 
