@@ -19,6 +19,18 @@ const hojeISO = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+/** Decimal digitado no padrão brasileiro ("1.234,56") para o servidor ("1234.56"). */
+const dec = (v: Num) => { const t = String(v ?? "").trim(); return t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t; };
+/** Instante do servidor → valor do campo datetime-local, na hora local. */
+const paraCampoLocal = (iso?: string) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+/** Campo datetime-local (hora local) → instante com fuso, sem ambiguidade no servidor. */
+const paraInstante = (local: string) => (local ? new Date(local).toISOString() : undefined);
 const COR: Record<SituacaoOS, string> = {
   ABERTA: "erp-badge-blue", AGENDADA: "erp-badge-blue", EM_EXECUCAO: "erp-badge-amber", CONCLUIDA: "erp-badge-green", FATURADA: "erp-badge-green", CANCELADA: "erp-badge-gray",
 };
@@ -96,7 +108,7 @@ export function Vatc0300Page(): JSX.Element {
 
   function mostrar(o: OrdemServicoCompleta) {
     setAberta(o);
-    setAgenda({ quando: o.agendada_para ? o.agendada_para.slice(0, 16) : "", tecnico: o.tecnico_code });
+    setAgenda({ quando: paraCampoLocal(o.agendada_para), tecnico: o.tecnico_code });
     setConclusao({ defeito: o.defeito_constatado ?? "", solucao: o.solucao ?? "" });
   }
 
@@ -114,12 +126,14 @@ export function Vatc0300Page(): JSX.Element {
   async function criar() {
     if (!nova.chamado) { setFeedback({ type: "error", message: "Escolha o chamado." }); return; }
     await executar(() => abrirOS({ call_code: nova.chamado!, call_item_code: nova.item, local: nova.local, tecnico_code: nova.tecnico,
-      agendada_para: nova.agenda || undefined, observacoes: nova.obs || undefined }), "Ordem de serviço aberta.", () => setNova({ ...ABERTURA_VAZIA }));
+      agendada_para: paraInstante(nova.agenda), observacoes: nova.obs || undefined }), "Ordem de serviço aberta.", () => setNova({ ...ABERTURA_VAZIA }));
   }
 
   async function salvarParametros() {
     setBusy(true); setFeedback(null);
-    try { setPar({ ...PARAMETROS_VAZIOS, ...(await salvarParametrosOS(par)) }); setFeedback({ type: "success", message: "Parâmetros da OS salvos." }); }
+    try {
+      const enviado = { ...par, custo_hora: dec(par.custo_hora), preco_hora: dec(par.preco_hora), custo_km: dec(par.custo_km), preco_km: dec(par.preco_km) };
+      setPar({ ...PARAMETROS_VAZIOS, ...(await salvarParametrosOS(enviado)) }); setFeedback({ type: "success", message: "Parâmetros da OS salvos." }); }
     catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
   }
 
@@ -224,7 +238,7 @@ export function Vatc0300Page(): JSX.Element {
                     <div className="erp-field erp-c3"><label className="erp-label">Técnico</label>
                       <LookupField value={agenda.tecnico} loader={loadEmployees} entityLabel="técnico" placeholder="Selecionar" onChange={(c) => setAgenda((a) => ({ ...a, tecnico: c ?? undefined }))} /></div>
                     <div className="erp-field erp-c6" style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-                      <button className="erp-btn" disabled={busy || !agenda.quando} onClick={() => void executar(() => acaoOS(o.id, "agenda", { quando: agenda.quando, tecnico_code: agenda.tecnico }), "Atendimento agendado.")}>Agendar</button>
+                      <button className="erp-btn" disabled={busy || !agenda.quando} onClick={() => void executar(() => acaoOS(o.id, "agenda", { quando: paraInstante(agenda.quando), tecnico_code: agenda.tecnico }), "Atendimento agendado.")}>Agendar</button>
                       <button className="erp-btn erp-btn-primary" id="os-iniciar" disabled={busy || (!agenda.tecnico && !o.tecnico_code)} onClick={() => void executar(() => acaoOS(o.id, "inicio", { tecnico_code: agenda.tecnico }), o.local === "FABRICA" ? "OS em execução: o equipamento entrou na assistência." : "OS em execução.")}>Iniciar atendimento</button>
                     </div>
                   </>)}
@@ -266,7 +280,7 @@ export function Vatc0300Page(): JSX.Element {
                       <select className="erp-input" value={hora.tipo} onChange={(e) => setHora((x) => ({ ...x, tipo: e.target.value }))}><option value="TRABALHO">Trabalho</option><option value="DESLOCAMENTO">Deslocamento</option></select></div>
                     <div className="erp-field erp-c2"><label className="erp-label">Horas</label><input className="erp-input" id="os-horas" inputMode="decimal" value={hora.horas} onChange={(e) => setHora((x) => ({ ...x, horas: e.target.value }))} placeholder="Ex.: 1,5" /></div>
                     <div className="erp-field erp-c4"><label className="erp-label">Observação</label><input className="erp-input" value={hora.obs} onChange={(e) => setHora((x) => ({ ...x, obs: e.target.value }))} /></div>
-                    <div className="erp-field erp-c2"><label className="erp-label">&nbsp;</label><button className="erp-btn" id="os-add-hora" disabled={busy || !hora.horas} onClick={() => void executar(() => acaoOS(o.id, "horas", { data: hora.data, tipo: hora.tipo, horas: hora.horas.replace(",", "."), observacao: hora.obs || undefined }), "Horas apontadas.", () => setHora((x) => ({ ...x, horas: "", obs: "" })))}>Apontar</button></div>
+                    <div className="erp-field erp-c2"><label className="erp-label">&nbsp;</label><button className="erp-btn" id="os-add-hora" disabled={busy || !hora.horas} onClick={() => void executar(() => acaoOS(o.id, "horas", { data: hora.data, tipo: hora.tipo, horas: dec(hora.horas), observacao: hora.obs || undefined }), "Horas apontadas.", () => setHora((x) => ({ ...x, horas: "", obs: "" })))}>Apontar</button></div>
 
                     <div className="erp-field erp-c12"><div className="erp-fieldset-head" style={{ padding: 0, border: 0 }}>Peça {pecaCobrada ? "(cobrada — sai do estoque pela NF do faturamento)" : "(garantia — sai do estoque agora)"}</div></div>
                     <div className="erp-field erp-c4"><label className="erp-label">Item</label>
@@ -275,7 +289,7 @@ export function Vatc0300Page(): JSX.Element {
                     <div className="erp-field erp-c3"><label className="erp-label">Almoxarifado</label>
                       <LookupField value={peca.almox} loader={loadWarehouses} entityLabel="almoxarifado" placeholder="O dos parâmetros" onChange={(c) => setPeca((x) => ({ ...x, almox: c ?? undefined }))} /></div>
                     {pecaCobrada && <div className="erp-field erp-c2"><label className="erp-label erp-req">Preço unitário</label><input className="erp-input" id="os-peca-preco" inputMode="decimal" value={peca.preco} onChange={(e) => setPeca((x) => ({ ...x, preco: e.target.value }))} /></div>}
-                    <div className="erp-field erp-c1"><label className="erp-label">&nbsp;</label><button className="erp-btn" id="os-add-peca" disabled={busy || !peca.item || !peca.quantidade || (pecaCobrada && !peca.preco)} onClick={() => void executar(() => acaoOS(o.id, "pecas", { item_code: peca.item, quantidade: peca.quantidade.replace(",", "."), warehouse_id: peca.almox, preco_unitario: pecaCobrada ? peca.preco.replace(",", ".") : "0" }), "Peça lançada.", () => setPeca((x) => ({ ...x, item: undefined, quantidade: "1", preco: "" })))}>Lançar</button></div>
+                    <div className="erp-field erp-c1"><label className="erp-label">&nbsp;</label><button className="erp-btn" id="os-add-peca" disabled={busy || !peca.item || !peca.quantidade || (pecaCobrada && !peca.preco)} onClick={() => void executar(() => acaoOS(o.id, "pecas", { item_code: peca.item, quantidade: dec(peca.quantidade), warehouse_id: peca.almox, preco_unitario: pecaCobrada ? dec(peca.preco) : "0" }), "Peça lançada.", () => setPeca((x) => ({ ...x, item: undefined, quantidade: "1", preco: "" })))}>Lançar</button></div>
 
                     <div className="erp-field erp-c12"><div className="erp-fieldset-head" style={{ padding: 0, border: 0 }}>Despesa</div></div>
                     <div className="erp-field erp-c2"><label className="erp-label">Tipo</label>

@@ -14,31 +14,35 @@ type Mode = "list" | "create";
 // Dia LOCAL: toISOString() dá o dia em UTC, que já é amanhã depois das 21h.
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const money = (n?: number) => (n ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const EMPTY: NfseDTO = {
+/** Formulário vazio com a data de HOJE (a constante congelava a data em que o programa abriu). */
+const emptyForm = (): NfseDTO => ({
   numero_rps: 0, serie_rps: "1", tipo_rps: 1, data_emissao: today(), natureza_operacao: 1, optante_simples: false,
   tomador_cnpj_cpf: "", tomador_razao_social: "", tomador_email: "", tomador_codigo_municipio: "", tomador_uf: "",
   tomador_logradouro: "", tomador_numero: "", tomador_complemento: "", tomador_bairro: "", tomador_cep: "",
   incentivador_cultural: false,
   item_lista_servico: "", codigo_tributario_municipio: "", discriminacao: "", codigo_municipio: "",
   valor_servicos: 0, valor_deducoes: 0, aliquota_iss: 0.05, iss_retido: false,
-};
+});
 
 const dataBR = (iso: string) => { const [a, m, d] = iso.slice(0, 10).split("-"); return d && m && a ? `${d}/${m}/${a}` : iso; };
-/** Só rascunho e rejeitada vão para a prefeitura; a autorizada só se cancela. */
-const podeAutorizar = (s?: string) => { const v = (s || "RASCUNHO").toUpperCase(); return v === "RASCUNHO" || v === "REJEITADA"; };
+/** Rascunho e rejeitada vão para a prefeitura; em processamento, o mesmo botão
+ *  consulta o retorno (o servidor não transmite de novo). A autorizada só se cancela. */
+const podeAutorizar = (s?: string) => { const v = (s || "RASCUNHO").toUpperCase(); return v === "RASCUNHO" || v === "REJEITADA" || v === "PROCESSANDO"; };
+const emProcessamento = (s?: string) => (s || "").toUpperCase() === "PROCESSANDO";
 
 function statusPill(s?: string) {
   const v = (s || "").toUpperCase();
   if (v.includes("AUTORIZ")) return <span className="erp-badge ok">Autorizada</span>;
   if (v.includes("CANCEL")) return <span className="erp-badge err">Cancelada</span>;
   if (v.includes("REJEIT")) return <span className="erp-badge erp-badge-amber">Rejeitada</span>;
+  if (v === "PROCESSANDO") return <span className="erp-badge erp-badge-amber">Em processamento</span>;
   return <span className="erp-badge erp-badge-gray">{s || "Rascunho"}</span>;
 }
 
 export function Vnfs0100Page(): JSX.Element {
   const [mode, setMode] = useState<Mode>("list");
   const [list, setList] = useState<NfseDTO[]>([]);
-  const [form, setForm] = useState<NfseDTO>(EMPTY);
+  const [form, setForm] = useState<NfseDTO>(emptyForm);
   const [tomadorCode, setTomadorCode] = useState<number | undefined>();
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +57,7 @@ export function Vnfs0100Page(): JSX.Element {
   useEffect(() => { void reload(); }, [reload]);
 
   /** Formulário limpo: o cliente da nota anterior não pode ir junto. */
-  function novaNota() { setForm(EMPTY); setTomadorCode(undefined); }
+  function novaNota() { setForm(emptyForm()); setTomadorCode(undefined); }
 
   function setF<K extends keyof NfseDTO>(k: K, v: NfseDTO[K]) { setForm((p) => ({ ...p, [k]: v })); setFeedback(null); }
 
@@ -78,8 +82,8 @@ export function Vnfs0100Page(): JSX.Element {
   async function salvar() {
     if (!form.numero_rps || !form.tomador_razao_social.trim() || !form.valor_servicos) { setFeedback({ type: "error", message: "RPS, tomador e valor dos serviços são obrigatórios." }); return; }
     if (form.tomador_cnpj_cpf.trim() && !validateCNPJOrCPF(form.tomador_cnpj_cpf)) { setFeedback({ type: "error", message: "CNPJ/CPF do tomador inválido." }); return; }
-    setBusy(true); setFeedback(null);
     if (form.data_vencimento && form.data_vencimento < form.data_emissao) { setFeedback({ type: "error", message: "O vencimento não pode ser antes da emissão." }); return; }
+    setBusy(true); setFeedback(null);
     try {
       const r = await createNfse({ ...form, customer_code: tomadorCode, data_vencimento: form.data_vencimento || undefined });
       const titulo = tomadorCode ? " Ao autorizar, o título a receber é gerado pelo valor líquido." : " Sem cliente do cadastro, a nota não gera título a receber.";
@@ -150,7 +154,7 @@ export function Vnfs0100Page(): JSX.Element {
                     <td title={n.customer_code ? "Vencimento do título a receber" : "Sem cliente do cadastro: não gera título"}>{n.customer_code && n.data_vencimento ? dataBR(n.data_vencimento) : "—"}</td>
                     <td>{statusPill(n.status)}</td>
                     <td>{n.id && <>
-                      {podeAutorizar(n.status) && <button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void autorizar(n.id!)}>Autorizar</button>}
+                      {podeAutorizar(n.status) && <button className="erp-btn erp-btn-sm" disabled={busy} title={emProcessamento(n.status) ? "Consulta na prefeitura o retorno da transmissão já feita" : undefined} onClick={() => void autorizar(n.id!)}>{emProcessamento(n.status) ? "Consultar retorno" : "Autorizar"}</button>}
                       {["AUTORIZADA", "CANCELADA"].includes((n.status || "").toUpperCase()) && <button className="erp-btn erp-btn-sm" disabled={busy} title="XML autorizado da NFS-e, para conferir o ISS e enviar" onClick={() => void verXml(n.id!)}>XML</button>}
                       {(n.status || "").toUpperCase() === "AUTORIZADA" && <button className="erp-btn erp-btn-sm erp-btn-danger" disabled={busy} onClick={() => void cancelar(n.id!)}>Cancelar</button>}</>}</td></tr>
                 ))}

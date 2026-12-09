@@ -69,6 +69,14 @@ export function PainelDeDocumentos({ vinculo, tipoSugerido = "DESENHO", semRegis
   const [busca, setBusca] = useState("");
   const [achados, setAchados] = useState<DocumentoQ[] | null>(null);
   const cancelar = useRef<AbortController | null>(null);
+  // Uma ação por vez: duplo clique criava documento/revisão/vínculo em dobro.
+  const [busy, setBusy] = useState(false);
+  const emCurso = useRef(false);
+  const exclusivo = async (fn: () => Promise<void>) => {
+    if (emCurso.current) return;
+    emCurso.current = true; setBusy(true);
+    try { await fn(); } finally { emCurso.current = false; setBusy(false); }
+  };
 
   // Chave estável: a tela costuma passar o vínculo como objeto novo a cada
   // render; recarregar por ele entraria em laço.
@@ -186,7 +194,7 @@ export function PainelDeDocumentos({ vinculo, tipoSugerido = "DESENHO", semRegis
           {achados.length === 0 ? <div className="erp-empty">Nenhum documento com esse código ou título.</div> : achados.slice(0, 15).map((d) => (
             <div key={d.id} className="erp-docs-item-head" style={{ marginTop: 6 }}>
               <span style={{ fontWeight: 600 }}>{d.codigo}</span><span>{d.titulo}</span><span style={{ opacity: 0.7 }}>{ROTULO_TIPO_DOCUMENTO[d.tipo]}</span>
-              <button type="button" className="erp-btn erp-btn-sm" onClick={() => void vincular(d)}>Vincular aqui</button>
+              <button type="button" className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void exclusivo(() => vincular(d))}>Vincular aqui</button>
             </div>
           ))}
         </div>
@@ -228,7 +236,7 @@ export function PainelDeDocumentos({ vinculo, tipoSugerido = "DESENHO", semRegis
             </div>
           )}
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button type="button" className="erp-btn erp-btn-primary" onClick={() => void gravar()} disabled={!!progresso}>Gravar rascunho</button>
+            <button type="button" className="erp-btn erp-btn-primary" onClick={() => void exclusivo(gravar)} disabled={busy || !!progresso}>Gravar rascunho</button>
             <button type="button" className="erp-btn" onClick={() => { cancelar.current?.abort(); setProgresso(null); setForm(null); }}>{progresso ? "Cancelar envio" : "Voltar"}</button>
           </div>
         </div>
@@ -251,8 +259,8 @@ export function PainelDeDocumentos({ vinculo, tipoSugerido = "DESENHO", semRegis
                 {d.exige_vigente_para_of && <Badge variant="neutral" size="sm">exige vigente na liberação</Badge>}
                 <span style={{ flex: 1 }} />
                 <button type="button" className="erp-btn erp-btn-sm" onClick={() => abrirRevisao(d)} disabled={!!form}>{d.rascunho ? "Editar rascunho" : "Nova revisão"}</button>
-                {d.rascunho && <button type="button" className="erp-btn erp-btn-sm" onClick={() => void aprovar(d)}>Aprovar</button>}
-                <button type="button" className="erp-btn erp-btn-sm" onClick={() => void desvincular(d)}>Desvincular</button>
+                {d.rascunho && <button type="button" className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void exclusivo(() => aprovar(d))}>Aprovar</button>}
+                <button type="button" className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void exclusivo(() => desvincular(d))}>Desvincular</button>
               </div>
               {d.vigente && arquivos(d.vigente, d)}
               {d.vigente?.conteudo && <div style={{ marginTop: 6, fontSize: 13, whiteSpace: "pre-wrap" }}>{d.vigente.conteudo}</div>}

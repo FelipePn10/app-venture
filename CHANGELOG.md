@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## Correções
+- **NFS-e**: nota em processamento mostra "Em processamento" e o botão **Consultar retorno**; o formulário novo sai com a data de hoje; vencimento antes da emissão não trava mais a tela.
+- **Ordem de Serviço**: custos e preços com vírgula (ex.: 1.234,56) gravam certo; o horário do agendamento aparece e é gravado na hora local.
+- **Expedição**: ao abrir outro romaneio, o transporte e a NF-e mostrados são os dele (antes podiam ficar os do anterior e ser gravados por cima); cancelar o romaneio pede confirmação; transporte não se altera em romaneio despachado ou cancelado.
+- **Faturamento da carga**: "Abrir DANFE" funciona com a nota recém-criada, sem escolher de novo.
+- **Documentos controlados**: fechar a tela interrompe o envio de arquivos; descartar o rascunho pede confirmação; o campo de arquivos esvazia ao trocar de documento; botões não executam duas vezes no duplo clique.
+- **Visualizador de arquivos**: abrir vários desenhos 3D, PDF e DXF seguidos não esgota mais a memória e o vídeo (tela preta); trocar de PDF não mostra o erro do anterior.
+- **Rotinas**: se uma tela não carregar (ex.: queda de rede), aparece um aviso com "Recarregar a janela" em vez da janela em branco.
+- **Entrada de nota fiscal**: o CFOP da nota só aparece quando é o de saída do fornecedor; a coluna do CFOP de entrada não quebra mais o rótulo.
+- **Beneficiamento**: a "Nota sem serviço" de uma remessa não interfere na proposta de outra.
+
 ## [v1.19.31] — 2026-12-09
 
 ## Correções
