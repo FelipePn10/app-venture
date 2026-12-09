@@ -104,8 +104,8 @@ export async function enviarArquivo(
 }
 
 /** Baixa o conteúdo autenticado (a visualização usa os bytes, não uma URL). */
-export async function baixarConteudo(url: string): Promise<Blob> {
-  const { data } = await httpClient.get(url, { responseType: 'blob', timeout: 300_000 });
+export async function baixarConteudo(url: string, signal?: AbortSignal): Promise<Blob> {
+  const { data } = await httpClient.get(url, { responseType: 'blob', timeout: 300_000, signal });
   return data as Blob;
 }
 

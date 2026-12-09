@@ -58,6 +58,9 @@ interface ParcelaEdit {
   dist: Map<string, number>;
 }
 
+/** Só CFOP de saída (5/6/7) é o do emitente; nota digitada à mão guarda o de entrada. */
+const cfopDeSaida = (c?: string) => !!c && /^[567]/.test(c);
+
 const money = (n?: number) => (n ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const moneyCent = (c: number) => money(deCentavos(c));
 const qtd = (n?: number) => (n ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 4 });
@@ -597,7 +600,7 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
                           <td>
                             <strong>{it.description || "—"}</strong><br />
                             <small style={{ color: "var(--v-text-muted)" }}>
-                              Cód. {it.supplier_item_code || "—"} · NCM {it.ncm || "—"}{it.item_ncm && it.item_ncm.replace(/\D/g, "") !== (it.ncm || "").replace(/\D/g, "") ? ` (cadastro ${it.item_ncm})` : ""} · CFOP da nota {it.cfop}{it.ean ? ` · EAN ${it.ean}` : ""}{it.pedido_compra_xml ? ` · Ped. ${it.pedido_compra_xml}` : ""}
+                              Cód. {it.supplier_item_code || "—"} · NCM {it.ncm || "—"}{it.item_ncm && it.item_ncm.replace(/\D/g, "") !== (it.ncm || "").replace(/\D/g, "") ? ` (cadastro ${it.item_ncm})` : ""}{cfopDeSaida(it.cfop) ? ` · CFOP da nota ${it.cfop}` : ""}{it.ean ? ` · EAN ${it.ean}` : ""}{it.pedido_compra_xml ? ` · Ped. ${it.pedido_compra_xml}` : ""}
                             </small><br />
                             <small style={{ color: "var(--v-text-muted)" }}>
                               ICMS {money(it.valor_icms)} · IPI {money(it.valor_ipi)}{it.valor_icms_st ? ` · ST ${money(it.valor_icms_st)}` : ""}{it.valor_frete ? ` · Frete ${money(it.valor_frete)}` : ""}
@@ -660,7 +663,7 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
                           <td />
                           <td colSpan={7}>
                             {editavel ? (
-                              <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 2fr) minmax(200px, 2fr) minmax(220px, 2fr) 110px", gap: 8, alignItems: "end" }}>
+                              <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 2fr) minmax(200px, 2fr) minmax(220px, 2fr) minmax(155px, 180px)", gap: 8, alignItems: "end" }}>
                                 <div><label className="erp-label">Operação de entrada {!e.op && opNota ? "(a da nota)" : ""}</label>
                                   <LookupField value={e.op} loader={loadEntryOperations} entityLabel="operação de entrada" allowManualCode={false}
                                     vazio="Nenhuma operação cadastrada. Cadastre em VFIS0360."
@@ -674,7 +677,7 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
                                     <button className="erp-btn erp-btn-sm" onClick={() => (pedAberto ? setPed(null) : void abrirPedidos(idx))}>{pedAberto ? "Fechar" : "Escolher"}</button>
                                     {!!e.linha && <button className="erp-btn erp-btn-sm" onClick={() => escolherLinha(idx, null)} title="Desfazer o vínculo com o pedido">✕</button>}
                                   </div></div>
-                                <div><label className="erp-label">CFOP de entrada{it.cfop ? ` (nota: ${it.cfop})` : ""}</label>
+                                <div><label className="erp-label">CFOP de entrada{cfopDeSaida(it.cfop) ? ` (nota: ${it.cfop})` : ""}</label>
                                   <input className="erp-input" style={{ height: 30 }} maxLength={4} value={e.cfop ?? ""} placeholder="auto"
                                     title={`Calculado pela operação de entrada e pelas UFs; informe só para corrigir. O CFOP da nota (o do fornecedor) é de saída e não vai para a escrituração da entrada. Pode digitar o CFOP da nota (ex.: 5101): o sistema converte para o de entrada (1101). Apague o campo para voltar ao calculado.${it.cfop_entrada_manual ? " Corrigido à mão nesta nota." : ""}`}
                                     onChange={(ev) => setItem(idx, { cfop: ev.target.value.replace(/\D/g, ""), cfopManual: true })} /></div>

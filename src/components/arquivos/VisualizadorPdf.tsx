@@ -17,6 +17,8 @@ export default function VisualizadorPdf({ conteudo }: { conteudo: Blob }): JSX.E
   useEffect(() => {
     let vivo = true;
     let tarefa: PDFDocumentLoadingTask | null = null;
+    // Outro arquivo: nada do anterior (erro, páginas) fica na tela.
+    setPdf(null); setErro(""); setPagina(1);
     void conteudo.arrayBuffer().then((buf) => {
       if (!vivo) return;
       tarefa = getDocument({ data: new Uint8Array(buf) });
@@ -40,7 +42,7 @@ export default function VisualizadorPdf({ conteudo }: { conteudo: Blob }): JSX.E
       canvas.style.height = `${Math.floor(viewport.height)}px`;
       tarefa = p.render({ canvas, viewport, transform: escala !== 1 ? [escala, 0, 0, escala, 0, 0] : undefined });
       tarefa.promise.catch(() => undefined);
-    });
+    }).catch(() => { if (vivo) setErro("Esta página do PDF não pôde ser exibida. Baixe e abra no leitor de PDF."); });
     return () => { vivo = false; tarefa?.cancel(); };
   }, [pdf, pagina, zoom]);
 

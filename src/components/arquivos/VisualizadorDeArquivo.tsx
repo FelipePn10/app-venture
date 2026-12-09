@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { baixarConteudo, tamanhoLegivel, visualizavel, type FormatoArquivo } from "@/services/arquivosService";
 import { downloadBlob } from "@/services/fileDownload";
 
@@ -29,13 +29,14 @@ export function VisualizadorDeArquivo({ arquivo, onFechar }: { arquivo: ArquivoP
   const podeVer = visualizavel(arquivo);
 
   useEffect(() => {
-    let vivo = true;
+    // Fechar ou trocar de arquivo interrompe o download (arquivo de CAD é grande).
+    const ctl = new AbortController();
     setConteudo(null);
     setErro("");
-    baixarConteudo(arquivo.url)
-      .then((b) => { if (vivo) setConteudo(b); })
-      .catch((e: unknown) => { if (vivo) setErro(e instanceof Error ? e.message : "Não foi possível abrir o arquivo."); });
-    return () => { vivo = false; };
+    baixarConteudo(arquivo.url, ctl.signal)
+      .then((b) => { if (!ctl.signal.aborted) setConteudo(b); })
+      .catch((e: unknown) => { if (!ctl.signal.aborted) setErro(e instanceof Error ? e.message : "Não foi possível abrir o arquivo."); });
+    return () => ctl.abort();
   }, [arquivo.url]);
 
   useEffect(() => {
@@ -44,8 +45,15 @@ export function VisualizadorDeArquivo({ arquivo, onFechar }: { arquivo: ArquivoP
     return () => window.removeEventListener("keydown", aoTeclar, true);
   }, [onFechar]);
 
-  const urlLocal = useMemo(() => (conteudo ? URL.createObjectURL(conteudo) : ""), [conteudo]);
-  useEffect(() => () => { if (urlLocal) URL.revokeObjectURL(urlLocal); }, [urlLocal]);
+  // Criado e revogado no MESMO efeito: com useMemo, o StrictMode revogava a URL
+  // ainda em uso e a recriação vazava.
+  const [urlLocal, setUrlLocal] = useState("");
+  useEffect(() => {
+    if (!conteudo) { setUrlLocal(""); return; }
+    const u = URL.createObjectURL(conteudo);
+    setUrlLocal(u);
+    return () => URL.revokeObjectURL(u);
+  }, [conteudo]);
 
   function corpo(): JSX.Element {
     if (erro) return <div className="erp-empty">{erro}</div>;

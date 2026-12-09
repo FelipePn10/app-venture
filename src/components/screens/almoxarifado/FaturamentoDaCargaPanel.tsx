@@ -103,10 +103,12 @@ export function FaturamentoDaCargaPanel({ cargaFixa, aoCriar }: { cargaFixa?: nu
   }
 
   async function abrirDanfe() {
-    if (!notaDanfe) { setFeedback({ type: "error", message: "Escolha a nota." }); return; }
+    // A nota recém-criada já aparece no campo: vale sem escolher de novo.
+    const alvo = notaDanfe ?? criada?.id;
+    if (!alvo) { setFeedback({ type: "error", message: "Escolha a nota." }); return; }
     setFeedback(null);
     try {
-      const { danfe_url } = await getExitDocumentos(notaDanfe);
+      const { danfe_url } = await getExitDocumentos(alvo);
       if (!danfe_url) { setFeedback({ type: "info", message: "O DANFE só existe depois que a SEFAZ autoriza a nota." }); return; }
       await abrirDocumento(danfe_url);
     } catch (e) { setFeedback({ type: "error", message: errMessage(e, "Não foi possível abrir o DANFE.") }); }

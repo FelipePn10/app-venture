@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ROTULO_TIPO_DOCUMENTO, type ArquivoDaRevisao, type Distribuicao, type DocumentoQ, type RevisaoDoc, type TipoDocumento, type VinculoDoc,
   aprovarDocumento, baixarArquivoRevisao, descartarRascunho, gravarRascunho, listarDocumentos, obterDocumento, salvarDocumento, urlArquivoDaRevisao,
@@ -10,6 +10,7 @@ import { ExportButton } from "@/components/ui/ExportButton";
 import { VisualizadorDeArquivo, type ArquivoParaVer } from "@/components/arquivos/VisualizadorDeArquivo";
 import { useAcessoStore } from "@/store/acessoStore";
 import { useAuthStore } from "@/store/authStore";
+import { confirmar } from "@/components/ui/dialogos";
 
 type FeedbackState = { type: "success" | "error" | "info"; message: string } | null;
 const TIPOS = Object.entries(ROTULO_TIPO_DOCUMENTO) as [TipoDocumento, string][];
@@ -79,7 +80,14 @@ export function Vins0800Page(): JSX.Element {
     // A revisão nova parte dos arquivos da atual; o usuário tira o que sai.
     setManter(((d.rascunho ?? d.vigente)?.arquivos ?? []).map((a) => a.id));
     setNovos([]);
+    setCampoArquivo((k) => k + 1); // o campo de arquivo esvazia junto com a lista
   }
+
+  // Fechar a tela interrompe o envio: senão ele seguia em segundo plano e
+  // deixava a reserva de espaço presa.
+  const envio = useRef<AbortController | null>(null);
+  const [campoArquivo, setCampoArquivo] = useState(0);
+  useEffect(() => () => envio.current?.abort(), []);
 
   async function executar(fn: () => Promise<DocumentoQ>, msg: (d: DocumentoQ) => string) {
     setBusy(true); setFeedback(null);
@@ -99,11 +107,13 @@ export function Vins0800Page(): JSX.Element {
 
   async function gravarRasc() {
     if (!aberto) return;
+    envio.current = new AbortController();
+    const sinal = envio.current.signal;
     await executar(async () => {
       const ids = [...manter];
       for (const f of novos) {
         setProgresso(`Enviando ${f.name}…`);
-        const a = await enviarArquivo(f, (p) => setProgresso(`Enviando ${p.arquivo}: ${Math.round((p.enviado / Math.max(p.total, 1)) * 100)}%`));
+        const a = await enviarArquivo(f, (p) => setProgresso(`Enviando ${p.arquivo}: ${Math.round((p.enviado / Math.max(p.total, 1)) * 100)}%`), sinal);
         ids.push(a.id);
       }
       setProgresso("");
@@ -172,7 +182,7 @@ export function Vins0800Page(): JSX.Element {
                         <td style={{ fontWeight: 600 }}>{d.codigo}</td><td>{d.titulo}</td><td>{ROTULO_TIPO_DOCUMENTO[d.tipo] ?? d.tipo}</td><td>{d.vinculos?.length ? `${d.vinculos[0].descricao ?? ROTULO_ALVO[d.vinculos[0].alvo]}${d.vinculos.length > 1 ? ` +${d.vinculos.length - 1}` : ""}` : "—"}</td>
                         <td>{d.vigente ? `rev. ${d.vigente.revisao}` : <span className="erp-badge erp-badge-amber">sem revisão vigente</span>}</td>
                         <td>{dataBR(d.vigente?.vigente_desde)}</td><td>{d.rascunho ? "em elaboração" : "—"}</td>
-                        <td><button className="erp-btn erp-btn-sm" onClick={() => void obterDocumento(d.id).then(mostrar).catch((e) => setFeedback({ type: "error", message: errMessage(e) }))}>Abrir</button></td>
+                        <td><button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void obterDocumento(d.id).then(mostrar).catch((e) => setFeedback({ type: "error", message: errMessage(e) }))}>Abrir</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -228,14 +238,14 @@ export function Vins0800Page(): JSX.Element {
                       ))}</div>
                   )}
                   <div className="erp-field erp-c12"><label className="erp-label">Anexar arquivos (PDF, imagem, vídeo, DXF/DWG, STEP/IGES/STL…)</label>
-                    <input className="erp-input" type="file" multiple accept={extensoes || undefined} onChange={(e) => setNovos(Array.from(e.target.files ?? []))} />
+                    <input key={campoArquivo} className="erp-input" type="file" multiple accept={extensoes || undefined} onChange={(e) => setNovos(Array.from(e.target.files ?? []))} />
                     {novos.length > 0 && <span className="erp-field-hint">{novos.map((f) => `${f.name} (${tamanhoLegivel(f.size)})`).join(" · ")}</span>}
                     {progresso && <span className="erp-field-hint">{progresso}</span>}</div>
                   <div className="erp-field erp-c12" style={{ display: "flex", gap: 8 }}>
                     <button className="erp-btn erp-btn-primary" onClick={() => void gravarRasc()} disabled={busy || !rasc.descricao.trim()}>Gravar rascunho</button>
                     {aberto.rascunho && <>
                       <button className="erp-btn" onClick={() => void executar(() => aprovarDocumento(aberto.id), (d) => `Revisão ${d.vigente?.revisao} aprovada e vigente.`)} disabled={busy || !podeAprovar}>Aprovar revisão</button>
-                      <button className="erp-btn erp-btn-danger" onClick={() => void executar(() => descartarRascunho(aberto.id), () => "Rascunho descartado.")} disabled={busy}>Descartar rascunho</button>
+                      <button className="erp-btn erp-btn-danger" onClick={() => void confirmar({ titulo: "Descartar rascunho", mensagem: "A revisão em elaboração e os arquivos anexados a ela são descartados. A revisão vigente não muda.", assunto: `${aberto.codigo} rev. ${aberto.rascunho?.revisao ?? ""}`, rotulo: "Descartar", tom: "perigo" }).then((ok) => { if (ok) void executar(() => descartarRascunho(aberto.id), () => "Rascunho descartado."); })} disabled={busy}>Descartar rascunho</button>
                     </>}
                   </div>
                   <div className="erp-field erp-c12"><small>Quem elaborou a revisão não pode aprová-la. Aprovar torna a revisão vigente e a anterior obsoleta; a revisão aprovada não muda mais.</small></div>

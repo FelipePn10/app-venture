@@ -172,6 +172,9 @@ export function Vben0100Page(): JSX.Element {
     return r;
   };
 
+  // Linhas que "Nota sem serviço" trocou de retorno (5902) para sobra (5903):
+  // desmarcar devolve só essas, senão a nota com serviço sairia com 5903.
+  const trocadasPeloSemServico = useRef<Set<string>>(new Set());
   // A proposta é refeita ao abrir a aba: o saldo do pedido muda com outras notas.
   const carregarProposta = useCallback(async (id: number) => {
     const p = await getInvoiceProposal(id);
@@ -183,12 +186,11 @@ export function Vben0100Page(): JSX.Element {
     });
     setADevolver(Object.fromEntries(p.devolucoes.map((d) => [d.remittance_item_id, { qtd: paraCampo(d.quantity), tipo: (d.movement_type ?? "RETURN") as MovementType }])));
     setSemServico(false);
+    // Proposta nova (outra remessa): as trocas da anterior não valem aqui.
+    trocadasPeloSemServico.current = new Set();
   }, []);
 
   /** Sem serviço o processado (5902) não pode voltar: as linhas propostas como processado viram sobra. */
-  // Linhas que "Nota sem serviço" trocou de retorno (5902) para sobra (5903):
-  // desmarcar devolve só essas, senão a nota com serviço sairia com 5903.
-  const trocadasPeloSemServico = useRef<Set<string>>(new Set());
   const alternarSemServico = (ligar: boolean) => {
     setSemServico(ligar);
     if (ligar) {

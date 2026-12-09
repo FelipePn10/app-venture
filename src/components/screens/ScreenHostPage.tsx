@@ -150,6 +150,7 @@ import { OPERATIONAL_ROUTINES } from "./operationalRoutines";
 import { useAcessoStore } from "@/store/acessoStore";
 import { useAuthStore } from "@/store/authStore";
 import { ERP_SCREENS, screensForRole } from "@/types/erpScreen";
+import { ScreenErrorBoundary } from "./ScreenErrorBoundary";
 
 /**
  * Rotinas retiradas do catálogo. Elas saíram da busca e do menu, mas um código
@@ -385,9 +386,11 @@ export function ScreenHostPage(): JSX.Element {
           arquivo carregar precisa dizer que está carregando, senão a janela
           pisca vazia e parece que a rotina não existe. */}
       {acessoLido ? (
-        <Suspense fallback={carregando}>
-          {screen}
-        </Suspense>
+        <ScreenErrorBoundary>
+          <Suspense fallback={carregando}>
+            {screen}
+          </Suspense>
+        </ScreenErrorBoundary>
       ) : carregando}
       <EntityLookupAssist />
 

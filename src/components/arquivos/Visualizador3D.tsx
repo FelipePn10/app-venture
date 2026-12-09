@@ -12,6 +12,19 @@ import occtWasm from "occt-import-js/dist/occt-import-js.wasm?url";
 
 const MATERIAL = new THREE.MeshStandardMaterial({ color: 0x9aa7b4, metalness: 0.35, roughness: 0.55, side: THREE.DoubleSide });
 
+/** Libera geometria, materiais e texturas do modelo (o material padrão é compartilhado e fica). */
+function liberar(obj: THREE.Object3D): void {
+  obj.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.dispose();
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (m === MATERIAL) continue;
+      for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose();
+      m.dispose();
+    }
+  });
+}
+
 async function montar(conteudo: Blob, extensao: string): Promise<THREE.Object3D> {
   const buf = await conteudo.arrayBuffer();
   switch (extensao) {
@@ -88,7 +101,8 @@ export default function Visualizador3D({ conteudo, extensao }: { conteudo: Blob;
     observador.observe(el);
 
     montar(conteudo, extensao).then((modelo) => {
-      if (!vivo) return;
+      // Montado depois de fechar (STEP grande demora): libera e não usa.
+      if (!vivo) { liberar(modelo); return; }
       scene.add(modelo);
       cena.current.modelo = modelo;
       const reenquadrar = () => {
@@ -112,8 +126,12 @@ export default function Visualizador3D({ conteudo, extensao }: { conteudo: Blob;
       cancelAnimationFrame(quadro);
       observador.disconnect();
       controles.dispose();
-      scene.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+      liberar(scene);
+      cena.current = {};
       renderer.dispose();
+      // Sem isto o contexto WebGL fica preso até o coletor; abrir vários
+      // modelos esgota o limite do navegador (tela preta).
+      renderer.forceContextLoss();
       el.removeChild(renderer.domElement);
     };
   }, [conteudo, extensao]);

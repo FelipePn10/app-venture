@@ -14,6 +14,7 @@ import { enumLabel } from "@/utils/enumLabels";
 import { LookupField } from "@/components/ui/LookupField";
 import { EntityName } from "@/components/ui/EntityName";
 import { PlacaDaFrota } from "@/components/ui/PlacaDaFrota";
+import { confirmar } from "@/components/ui/dialogos";
 import { loadShippingCarriers, loadItems, loadProductionOrders, loadPurchaseOrders, loadSalesOrders, loadWarehouses } from "@/services/lookups";
 import { CargasPanel } from "./CargasPanel";
 import { CuidadosDosItens } from "@/components/system/CuidadosDosItens";
@@ -52,6 +53,14 @@ export function Vexp0100Page(): JSX.Element {
   const reload = useCallback(async (c: number) => {
     const d = await getShipmentDetail(c);
     setSelected(d.shipment); setItems(d.items);
+    // O formulário mostra o transporte e a NF-e DESTE romaneio: sem isto, salvar
+    // depois de trocar de romaneio gravava os dados do anterior.
+    const sh = d.shipment;
+    setTransport({ shipping_carrier_id: sh.shipping_carrier_id, freight_modality: sh.freight_modality ?? "CIF", freight_value: sh.freight_value ?? 0,
+      insurance_value: sh.insurance_value ?? 0, vehicle_plate: sh.vehicle_plate ?? "", driver_name: sh.driver_name ?? "", antt_code: sh.antt_code ?? "",
+      seals: sh.seals ?? "", estimated_delivery: (sh.estimated_delivery ?? "").slice(0, 10) });
+    setNfe({ nfe_number: sh.nfe_number ?? "", nfe_key: sh.nfe_key ?? "", fiscal_exit_id: sh.fiscal_exit_id ?? 0 });
+    setAcceptDiv(false);
     try { setVolumes(await listVolumes(c)); } catch { setVolumes(d.volumes); }
     try { setEvents(await listEvents(c)); } catch { setEvents([]); }
     setItemForm({ ...EMPTY_ITEM }); setVolForm({ ...EMPTY_VOL });
@@ -193,7 +202,7 @@ export function Vexp0100Page(): JSX.Element {
                 <button className="erp-btn erp-btn-primary" onClick={() => step(conferShipment, "Romaneio conferido.")} disabled={busy || st !== "SEPARATED"}>Conferir</button>
                 <label className="erp-tgroup-label" style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={acceptDiv} onChange={(e) => setAcceptDiv(e.target.checked)} /> aceitar divergência</label>
                 <button className="erp-btn erp-btn-primary" onClick={() => step((c) => shipShipment(c, acceptDiv), "Romaneio despachado.")} disabled={busy || st !== "CONFERRED"}>Despachar</button>
-                <button className="erp-btn erp-btn-danger" onClick={() => step((c) => cancelShipment(c, "Cancelado na tela"), "Romaneio cancelado (reservas liberadas).")} disabled={busy || st === "SHIPPED" || st === "CANCELLED"}>Cancelar</button>
+                <button className="erp-btn erp-btn-danger" onClick={() => void confirmar({ titulo: "Cancelar romaneio", mensagem: "As reservas de estoque do romaneio são liberadas e ele não pode mais ser despachado.", assunto: `Romaneio ${selected?.code ?? ""}`, rotulo: "Cancelar romaneio", tom: "perigo" }).then((ok) => { if (ok) step((c) => cancelShipment(c, "Cancelado na tela"), "Romaneio cancelado (reservas liberadas)."); })} disabled={busy || st === "SHIPPED" || st === "CANCELLED"}>Cancelar</button>
                 <button className="erp-btn" onClick={() => void run(async () => { await exportShipmentPdf(selected.code!); })} disabled={busy} title="Romaneio de carga: remetente, destinatário, transporte, NF-e, conferência dos itens e canhoto de recebimento">Imprimir romaneio</button>
                 <button className="erp-btn" onClick={() => void run(async () => { await exportShipmentXlsx(selected.code!); })} disabled={busy}>Excel</button>
               </div>
@@ -258,10 +267,10 @@ export function Vexp0100Page(): JSX.Element {
               <div className="erp-field erp-c3"><label className="erp-label">Motorista</label><input className="erp-input" value={transport.driver_name} onChange={(e) => setTransport((p) => ({ ...p, driver_name: e.target.value }))} /></div>
               <div className="erp-field erp-c3"><label className="erp-label">ANTT / Lacres</label><input className="erp-input" placeholder="ANTT / lacres" value={transport.seals} onChange={(e) => setTransport((p) => ({ ...p, seals: e.target.value }))} /></div>
               <div className="erp-field erp-c3"><label className="erp-label">Previsão de entrega</label><input className="erp-input" type="date" value={transport.estimated_delivery} onChange={(e) => setTransport((p) => ({ ...p, estimated_delivery: e.target.value }))} /></div>
-              <div className="erp-field erp-c3" style={{ alignSelf: "end" }}><button className="erp-btn erp-btn-primary" onClick={salvarTransporte} disabled={busy}>Salvar transporte</button></div>
+              <div className="erp-field erp-c3" style={{ alignSelf: "end" }}><button className="erp-btn erp-btn-primary" onClick={salvarTransporte} disabled={busy || st === "SHIPPED" || st === "CANCELLED"}>Salvar transporte</button></div>
               <div className="erp-field erp-c2"><label className="erp-label">NF-e nº</label><input className="erp-input" value={nfe.nfe_number} onChange={(e) => setNfe((p) => ({ ...p, nfe_number: e.target.value }))} /></div>
               <div className="erp-field erp-c4"><label className="erp-label">Chave NF-e</label><input className="erp-input" value={nfe.nfe_key} onChange={(e) => setNfe((p) => ({ ...p, nfe_key: e.target.value }))} /></div>
-              <div className="erp-field erp-c2" style={{ alignSelf: "end" }}><button className="erp-btn" onClick={ligarNfe} disabled={busy}>Vincular NF-e</button></div>
+              <div className="erp-field erp-c2" style={{ alignSelf: "end" }}><button className="erp-btn" onClick={ligarNfe} disabled={busy || st === "CANCELLED"}>Vincular NF-e</button></div>
             </div></div>
 
             <div className="erp-fieldset"><div className="erp-fieldset-head">Trilha de auditoria ({events.length})</div><div className="erp-fieldset-body"><div className="erp-field erp-c12">

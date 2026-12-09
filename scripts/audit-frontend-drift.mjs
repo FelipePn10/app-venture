@@ -84,7 +84,8 @@ const backendRoutes = new Set();
 function addMountedHandlerRoutes(prefix, handlerVariable) {
   const stem = handlerVariable.replace(/Handler$/, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   const handlerDir = join(BACKEND, 'internal/interfaces/http/handler');
-  const file = readdirSync(handlerDir).find((name) => name === `${stem}.go`);
+  // O arquivo do handler segue as duas convenções do backend: x.go e x_handler.go.
+  const file = readdirSync(handlerDir).find((name) => name === `${stem}.go` || name === `${stem}_handler.go`);
   if (!file) return;
   const source = readFileSync(join(handlerDir, file), 'utf8');
   for (const mounted of source.matchAll(/\br\.(Get|Post|Put|Patch|Delete)\("([^"]+)"/g)) {
