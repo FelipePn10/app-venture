@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.32] — 2026-12-09
+
 ## Correções
 - **NFS-e**: nota em processamento mostra "Em processamento" e o botão **Consultar retorno**; o formulário novo sai com a data de hoje; vencimento antes da emissão não trava mais a tela.
 - **Ordem de Serviço**: custos e preços com vírgula (ex.: 1.234,56) gravam certo; o horário do agendamento aparece e é gravado na hora local.
