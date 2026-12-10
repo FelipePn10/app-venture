@@ -28,6 +28,15 @@ export interface NfseDTO {
   incentivador_cultural?: boolean;
   item_lista_servico: string;
   codigo_tributario_municipio: string;
+  /** Padrão nacional: código de tributação nacional (6 dígitos); vazio = deduzido do item (14.01 → 140101). */
+  codigo_tributacao_nacional?: string;
+  /** NBS do serviço (9 dígitos). Obrigatória na nota nacional com IBS/CBS (fora do Simples). */
+  codigo_nbs?: string;
+  /** IBS/CBS da nota nacional: vazios = tributação integral (CST 000, cClassTrib 000001, indicador 100301). */
+  ibscbs_cst?: string;
+  ibscbs_cclass_trib?: string;
+  ibscbs_indicador_operacao?: string;
+  consumidor_final?: boolean;
   discriminacao: string;
   codigo_municipio: string;
   valor_servicos: number;
@@ -41,6 +50,9 @@ export interface NfseDTO {
   status?: string;
   valor_iss?: number;
   valor_liquido?: number;
+  /** IBS e CBS gravados na transmissão (estimativa; base da apuração de 2027). */
+  valor_ibs?: number;
+  valor_cbs?: number;
   numero_nfse?: string;
   codigo_verificacao?: string;
 }
@@ -68,6 +80,12 @@ function parseNfse(raw: unknown): NfseDTO {
     incentivador_cultural: parseBool(o, 'incentivador_cultural', 'IncentivadorCultural'),
     item_lista_servico: parseStr(o, 'item_lista_servico', 'ItemListaServico'),
     codigo_tributario_municipio: parseStr(o, 'codigo_tributario_municipio', 'CodigoTributarioMunicipio'),
+    codigo_tributacao_nacional: parseStr(o, 'codigo_tributacao_nacional') || undefined,
+    codigo_nbs: parseStr(o, 'codigo_nbs') || undefined,
+    ibscbs_cst: parseStr(o, 'ibscbs_cst') || undefined,
+    ibscbs_cclass_trib: parseStr(o, 'ibscbs_cclass_trib') || undefined,
+    ibscbs_indicador_operacao: parseStr(o, 'ibscbs_indicador_operacao') || undefined,
+    consumidor_final: parseBool(o, 'consumidor_final'),
     discriminacao: parseStr(o, 'discriminacao', 'Discriminacao'),
     codigo_municipio: parseStr(o, 'codigo_municipio', 'CodigoMunicipio'),
     valor_servicos: parseNum(o, 'valor_servicos', 'ValorServicos'),
@@ -79,6 +97,8 @@ function parseNfse(raw: unknown): NfseDTO {
     status: parseStr(o, 'status', 'Status'),
     valor_iss: parseNum(o, 'valor_iss', 'ValorIss'),
     valor_liquido: parseNum(o, 'valor_liquido', 'ValorLiquido'),
+    valor_ibs: parseNum(o, 'valor_ibs', 'ValorIBS'),
+    valor_cbs: parseNum(o, 'valor_cbs', 'ValorCBS'),
     numero_nfse: parseStr(o, 'numero_nfse', 'NumeroNfse'),
     codigo_verificacao: parseStr(o, 'codigo_verificacao', 'CodigoVerificacao'),
   };

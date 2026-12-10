@@ -48,6 +48,7 @@ const EMPTY: FiscalConfig = {
   vencimento_icms_dia: 10,
   vencimento_ipi_dia: 15,
   vencimento_pis_cofins_dia: 25,
+  nfse_padrao: "NACIONAL",
 };
 
 const REGIMES: { value: RegimeTributario; label: string }[] = [
@@ -271,6 +272,19 @@ export function Vfis0100Page(): JSX.Element {
               </div>
             </>
           )}
+          <div className="erp-field erp-c4">
+            <label className="erp-label">Nota de serviço (NFS-e)</label>
+            <select className="erp-input" value={form.nfse_padrao} disabled={!isAdmin}
+              onChange={(e) => setField("nfse_padrao", e.target.value as FiscalConfig["nfse_padrao"])}>
+              <option value="NACIONAL">Padrão nacional (com IBS/CBS)</option>
+              <option value="MUNICIPAL">Padrão da prefeitura</option>
+            </select>
+          </div>
+          <div className="erp-field erp-c8">
+            <span className="erp-field-hint">
+              Desde 2026 os municípios emitem pelo padrão nacional, que leva o IBS/CBS. Use o padrão da prefeitura só se o seu município ainda não aceita a nota nacional.
+            </span>
+          </div>
         </div></div>
 
         <div className="erp-fieldset"><div className="erp-fieldset-head">Tributação por regra — <span style={{fontWeight:400,opacity:0.65}}>como a nota de venda decide ICMS e IPI</span></div><div className="erp-fieldset-body">

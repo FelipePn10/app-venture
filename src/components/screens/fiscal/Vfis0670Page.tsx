@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  type AliquotasIBSCBS, type CFOPClassTrib, type ClassificacaoIBSCBS, type ModoReforma, type ModoReformaInfo,
+  type AliquotasIBSCBS, type CFOPClassTrib, type ClassificacaoIBSCBS, type CobrancaIBSCBS, type ModoReforma, type ModoReformaInfo,
   excluirAliquotas, excluirCFOP, listarAliquotas, listarCFOP, listarClassificacoes, obterModo, salvarAliquotas, salvarCFOP, salvarModo,
 } from "@/services/reformaTributariaService";
 import { errMessage } from "@/services/fiscalShared";
@@ -34,7 +34,7 @@ export function Vfis0670Page(): JSX.Element {
   const [tabela, setTabela] = useState<ClassificacaoIBSCBS[]>([]);
   const [filtroCst, setFiltroCst] = useState("");
   const [modo, setModo] = useState<ModoReformaInfo | null>(null);
-  const [formModo, setFormModo] = useState<{ modo: ModoReforma; motivo: string }>({ modo: "AUTOMATICO", motivo: "" });
+  const [formModo, setFormModo] = useState<{ modo: ModoReforma; motivo: string; cobranca: CobrancaIBSCBS }>({ modo: "AUTOMATICO", motivo: "", cobranca: "POR_FORA" });
   const [busca, setBusca] = useState("");
 
   const recarregar = useCallback(async () => {
@@ -42,7 +42,7 @@ export function Vfis0670Page(): JSX.Element {
     try {
       const [a, c, t, m] = await Promise.all([listarAliquotas(), listarCFOP(), listarClassificacoes(), obterModo()]);
       setAliquotas(a); setCfops(c); setTabela(t); setModo(m);
-      setFormModo({ modo: m.modo, motivo: m.motivo ?? "" });
+      setFormModo({ modo: m.modo, motivo: m.motivo ?? "", cobranca: m.cobranca ?? "POR_FORA" });
     } catch (e) {
       setFeedback({ type: "error", message: errMessage(e, "Falha ao carregar a parametrização da reforma tributária.") });
     } finally { setBusy(false); }
@@ -93,7 +93,7 @@ export function Vfis0670Page(): JSX.Element {
   async function gravarModo() {
     setBusy(true); setFeedback(null);
     try {
-      await salvarModo(formModo.modo, formModo.motivo.trim());
+      await salvarModo(formModo.modo, formModo.motivo.trim(), formModo.cobranca);
       setFeedback({ type: "success", message: formModo.modo === "AUTOMATICO"
         ? "As notas voltam a sair com o modelo atual e o grupo IBS/CBS."
         : "As notas passam a sair só com o modelo atual (sem o grupo IBS/CBS)." });
@@ -165,6 +165,15 @@ export function Vfis0670Page(): JSX.Element {
                   <input className="erp-input" value={formModo.motivo} onChange={(e) => setFormModo((p) => ({ ...p, motivo: e.target.value }))} placeholder="Ex.: rejeição da SEFAZ no grupo IBS/CBS" disabled={!isAdmin} /></div>
                 <div className="erp-field erp-c2"><label className="erp-label">&nbsp;</label>
                   <button className="erp-btn erp-btn-primary" onClick={() => void gravarModo()} disabled={busy || !isAdmin} title={isAdmin ? undefined : SO_ADMIN}>Gravar modo</button></div>
+                <div className="erp-field erp-c6"><label className="erp-label">Preço de venda a partir de 2027</label>
+                  <select className="erp-input" value={formModo.cobranca} onChange={(e) => setFormModo((p) => ({ ...p, cobranca: e.target.value as CobrancaIBSCBS }))} disabled={!isAdmin}>
+                    <option value="POR_FORA">IBS/CBS por fora — o cliente paga o preço mais o IBS/CBS</option>
+                    <option value="EMBUTIDO">Preço já com IBS/CBS — o cliente paga o preço combinado</option>
+                  </select></div>
+                <div className="erp-field erp-c6"><small>
+                  Vale para notas emitidas a partir de 01/01/2027; em 2026 o IBS/CBS é só informativo e o total não muda.
+                  Com "preço já com IBS/CBS", a nota faturada do pedido separa o tributo do preço: o produto fica com o preço menos o IBS/CBS e o total pago continua igual ao combinado.
+                </small></div>
               </div></div>
               {pendentes.length > 0 && (
                 <div className="erp-feedback error">

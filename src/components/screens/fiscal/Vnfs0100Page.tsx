@@ -21,6 +21,7 @@ const emptyForm = (): NfseDTO => ({
   tomador_logradouro: "", tomador_numero: "", tomador_complemento: "", tomador_bairro: "", tomador_cep: "",
   incentivador_cultural: false,
   item_lista_servico: "", codigo_tributario_municipio: "", discriminacao: "", codigo_municipio: "",
+  codigo_tributacao_nacional: "", codigo_nbs: "", ibscbs_cst: "", ibscbs_cclass_trib: "", ibscbs_indicador_operacao: "", consumidor_final: false,
   valor_servicos: 0, valor_deducoes: 0, aliquota_iss: 0.05, iss_retido: false,
 });
 
@@ -145,12 +146,12 @@ export function Vnfs0100Page(): JSX.Element {
         {mode === "list" && (
           <div className="erp-fieldset"><div className="erp-fieldset-head"></div><div className="erp-fieldset-body"><div className="erp-field erp-c12">
             <table className="erp-grid">
-              <thead><tr><th>RPS</th><th>Nº NFS-e</th><th>Tomador</th><th>Serviços</th><th>ISS</th><th>Líquido</th><th>Vencimento</th><th>Status</th><th style={{ width: 160 }}>Ações</th></tr></thead>
+              <thead><tr><th>RPS</th><th>Nº NFS-e</th><th>Tomador</th><th>Serviços</th><th>ISS</th><th>IBS/CBS</th><th>Líquido</th><th>Vencimento</th><th>Status</th><th style={{ width: 160 }}>Ações</th></tr></thead>
               <tbody>
-                {list.length === 0 && <tr><td colSpan={9} className="erp-grid-empty">Nenhuma NFS-e.</td></tr>}
+                {list.length === 0 && <tr><td colSpan={10} className="erp-grid-empty">Nenhuma NFS-e.</td></tr>}
                 {list.map((n) => (
                   <tr key={n.id}><td style={{ fontWeight: 600 }}>{n.numero_rps}</td><td>{n.numero_nfse || "—"}</td><td>{n.tomador_razao_social}</td>
-                    <td>{money(n.valor_servicos)}</td><td>{money(n.valor_iss)}</td><td>{money(n.valor_liquido)}</td>
+                    <td>{money(n.valor_servicos)}</td><td>{money(n.valor_iss)}</td><td>{money((n.valor_ibs ?? 0) + (n.valor_cbs ?? 0))}</td><td>{money(n.valor_liquido)}</td>
                     <td title={n.customer_code ? "Vencimento do título a receber" : "Sem cliente do cadastro: não gera título"}>{n.customer_code && n.data_vencimento ? dataBR(n.data_vencimento) : "—"}</td>
                     <td>{statusPill(n.status)}</td>
                     <td>{n.id && <>
@@ -202,6 +203,15 @@ export function Vnfs0100Page(): JSX.Element {
                 title={tomadorCode ? "Vazio = emissão + 30 dias" : "Escolha o cliente do cadastro para a nota gerar o título a receber"} onChange={(e) => setF("data_vencimento", e.target.value)} />
                 <span className="erp-field-hint">{tomadorCode ? "Ao autorizar, gera o título a receber pelo valor líquido (vazio = emissão + 30 dias)." : "Sem cliente do cadastro, a nota não gera título a receber."}</span></div>
               <div className="erp-field erp-c3"><label className="erp-label">ISS retido</label><div className="erp-toggle-row"><label className="erp-toggle"><input type="checkbox" checked={form.iss_retido} onChange={(e) => setF("iss_retido", e.target.checked)} /><div className="erp-toggle-track" /><div className="erp-toggle-thumb" /></label><span className="erp-toggle-label">{form.iss_retido ? "Sim" : "Não"}</span></div></div>
+              <div className="erp-field erp-c3"><label className="erp-label">Cód. tributação nacional</label><input className="erp-input" value={form.codigo_tributacao_nacional ?? ""} placeholder="140101" maxLength={8} onChange={(e) => setF("codigo_tributacao_nacional", e.target.value)} />
+                <span className="erp-field-hint">Vazio = deduzido do item da lista (14.01 → 140101).</span></div>
+              <div className="erp-field erp-c3"><label className={`erp-label${form.optante_simples ? "" : " erp-req"}`}>NBS do serviço</label><input className="erp-input" value={form.codigo_nbs ?? ""} placeholder="0.0000.00.00" maxLength={14} onChange={(e) => setF("codigo_nbs", e.target.value)} />
+                <span className="erp-field-hint">Nomenclatura Brasileira de Serviços (9 dígitos), ligada ao item da lista de serviços. Obrigatória na nota nacional fora do Simples.</span></div>
+              <div className="erp-field erp-c2"><label className="erp-label">CST IBS/CBS</label><input className="erp-input" value={form.ibscbs_cst ?? ""} placeholder="000" maxLength={3} onChange={(e) => setF("ibscbs_cst", e.target.value)} /></div>
+              <div className="erp-field erp-c2"><label className="erp-label">Classificação IBS/CBS</label><input className="erp-input" value={form.ibscbs_cclass_trib ?? ""} placeholder="000001" maxLength={6} onChange={(e) => setF("ibscbs_cclass_trib", e.target.value)} /></div>
+              <div className="erp-field erp-c2"><label className="erp-label">Indicador da operação</label><input className="erp-input" value={form.ibscbs_indicador_operacao ?? ""} placeholder="100301" maxLength={6} onChange={(e) => setF("ibscbs_indicador_operacao", e.target.value)} /></div>
+              <div className="erp-field erp-c3"><label className="erp-label">Tomador consumidor final</label><div className="erp-toggle-row"><label className="erp-toggle"><input type="checkbox" checked={!!form.consumidor_final} onChange={(e) => setF("consumidor_final", e.target.checked)} /><div className="erp-toggle-track" /><div className="erp-toggle-thumb" /></label><span className="erp-toggle-label">{form.consumidor_final ? "Sim" : "Não"}</span></div></div>
+              <div className="erp-field erp-c12"><span className="erp-field-hint">Na nota nacional o IBS/CBS é calculado pelo próprio emissor nacional a partir desses códigos. Vazios = tributação integral (CST 000, classificação 000001, indicador 100301 — demais serviços). No Simples Nacional esses campos não vão na nota.</span></div>
             </div></div>
           </>
         )}

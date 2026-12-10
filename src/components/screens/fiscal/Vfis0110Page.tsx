@@ -41,7 +41,7 @@ type Tab = "ncm" | "interno" | "interestadual" | "ibpt";
 
 const EMPTY_NCM: NcmTaxTable = {
   ncm: "", aliq_ipi: 0, aliq_pis: 0.0165, aliq_cofins: 0.076,
-  cst_pis: "01", cst_cofins: "01", cst_ipi: "50", description: "",
+  cst_pis: "01", cst_cofins: "01", cst_ipi: "50", ipi_mantido_zfm: false, description: "",
 };
 const EMPTY_INTERNO: IcmsInterno = { uf: "", aliq_icms: 0, aliq_fcp: 0 };
 const EMPTY_INTER: IcmsInterestadual = { origin_uf: "", destination_uf: "", aliq_icms: 0 };
@@ -335,6 +335,13 @@ export function Vfis0110Page(): JSX.Element {
                       <input className="erp-input" value={ncmForm.cst_ipi} maxLength={2}
                         onChange={(e) => setNcmForm((p) => ({ ...p, cst_ipi: somenteDigitos(e.target.value, 2) }))} />
                       <span className="erp-hint">50 saída tributada · 51 isenta · 53 suspensão</span>
+                    </div>
+                    <div className="erp-field erp-c3">
+                      <label className="erp-label">IPI a partir de 2027</label>
+                      <div className="erp-toggle-row"><label className="erp-toggle"><input type="checkbox" checked={!!ncmForm.ipi_mantido_zfm}
+                        onChange={(e) => setNcmForm((p) => ({ ...p, ipi_mantido_zfm: e.target.checked }))} /><div className="erp-toggle-track" /><div className="erp-toggle-thumb" /></label>
+                        <span className="erp-toggle-label">{ncmForm.ipi_mantido_zfm ? "Mantido (Zona Franca)" : "Zerado"}</span></div>
+                      <span className="erp-hint">Em 2027 o IPI fica zero, salvo os produtos da lista da Zona Franca de Manaus. Notas de 2026 não mudam.</span>
                     </div>
                     <div className="erp-field erp-c2">
                       <label className="erp-label">CST PIS</label>

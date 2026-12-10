@@ -12,6 +12,8 @@ export interface NcmTaxTable {
   cst_pis: string;
   cst_cofins: string;
   cst_ipi: string;
+  /** Produto com industrialização incentivada na Zona Franca de Manaus: mantém o IPI a partir de 2027. */
+  ipi_mantido_zfm?: boolean;
   description?: string;
   is_active?: boolean;
 }
@@ -43,6 +45,7 @@ function parseNcm(raw: unknown): NcmTaxTable | null {
     cst_pis: parseStr(o, 'cst_pis', 'CstPis'),
     cst_cofins: parseStr(o, 'cst_cofins', 'CstCofins'),
     cst_ipi: parseStr(o, 'cst_ipi', 'CstIpi'),
+    ipi_mantido_zfm: parseBool(o, 'ipi_mantido_zfm', 'IPIMantidoZFM'),
     description: parseStr(o, 'description', 'Description'),
     is_active: parseBool(o, 'is_active', 'IsActive'),
   };
