@@ -490,6 +490,20 @@ await it('sem rede e sem cache, a lista embutida já conhece a Truckparts', asyn
   assert.equal(r.apiUrl, 'https://truckparts.api.venturerp.com');
 });
 
+await it('sem rede e sem cache, a lista embutida já conhece a Líder Aço e o treino dela', async () => {
+  instalarDisco();
+  instalarRede('falha');
+  const m = await carregarModulo();
+  const r = await m.resolverTenantPorEmail('rafael@lideracoms.com.br');
+  assert.equal(r.apiUrl, 'https://lideraco.api.venturerp.com');
+  assert.deepEqual(r.alternativas.map((t) => t.id), ['lideraco', 'lideraco-treino']);
+  const treino = await m.resolverTenantPorEmail('rafael@lideracoms.com.br', 'lideraco-treino');
+  assert.equal(treino.apiUrl, 'https://lideraco-treino.api.venturerp.com');
+  // Escolha de outro grupo não desvia o e-mail da Líder para a Tecnofer.
+  const forjado = await m.resolverTenantPorEmail('rafael@lideracoms.com.br', 'tecnofer');
+  assert.equal(forjado.apiUrl, 'https://lideraco.api.venturerp.com');
+});
+
 // ── o catálogo que vamos publicar de verdade ─────────────────────────────────
 
 await it('portal/tenants.json é aceito pelo validador do app', async () => {

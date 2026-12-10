@@ -13,7 +13,8 @@
     "    em qual entrar (Tecnofer/Truckparts). Sem group, não há seletor (Usimac).",
     "",
     "Este arquivo NÃO contém segredo: é só o mapa de para onde cada empresa fala.",
-    "  - tecnofer-treino: modo simulação (cópia da Tecnofer, sem valor fiscal); sem domínio de e-mail, aparece só no seletor do grupo Tecnofer."
+    "  - tecnofer-treino: modo simulação (cópia da Tecnofer, sem valor fiscal); sem domínio de e-mail, aparece só no seletor do grupo Tecnofer.",
+    "  - lideraco-treino: modo simulação da Líder Aço (identidade da produção); sem domínio de e-mail, aparece só no seletor do grupo Líder Aço."
   ],
   "defaultApiUrl": "https://api.venturerp.com",
   "defaultTenantId": "tecnofer",
@@ -50,6 +51,22 @@
       "emailDomains": [
         "usimacusinagem.com.br"
       ]
+    },
+    {
+      "id": "lideraco",
+      "name": "Líder Aço",
+      "apiUrl": "https://lideraco.api.venturerp.com",
+      "emailDomains": [
+        "lideracoms.com.br"
+      ],
+      "group": "lideraco"
+    },
+    {
+      "id": "lideraco-treino",
+      "name": "Líder Aço — Treino",
+      "apiUrl": "https://lideraco-treino.api.venturerp.com",
+      "emailDomains": [],
+      "group": "lideraco"
     }
   ]
 }
