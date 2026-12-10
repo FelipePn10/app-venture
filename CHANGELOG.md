@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [v1.19.34] — 2026-12-10
+
+## Novidades
+- **Reforma Tributária (2027)**: notas emitidas a partir de 01/01/2027 saem sem PIS/COFINS, com IPI zero (exceto NCM da Zona Franca) e com CBS de 10,4% e IBS de 0,05% + 0,05% somados ao total; notas de 2026 continuam iguais.
+- **Reforma Tributária (IBS/CBS)**: escolha do preço de venda a partir de 2027 — IBS/CBS por fora ou já embutido no preço.
+- **Configuração Fiscal**: padrão da NFS-e (Nacional ou da prefeitura).
+- **NFS-e**: campos da NFS-e Nacional (código de tributação nacional, NBS, classificação do IBS/CBS, consumidor final) e coluna IBS/CBS na lista.
+- **Tabelas Tributárias**: marcação do NCM que mantém o IPI na Zona Franca de Manaus.
+
 ## [v1.19.33] — 2026-12-10
 
 ## Correções
