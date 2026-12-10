@@ -27,14 +27,20 @@ export interface ClassificacaoIBSCBS {
 
 /** AUTOMATICO: modelo atual + grupo IBS/CBS; SOMENTE_ATUAL: só o modelo atual. */
 export type ModoReforma = 'AUTOMATICO' | 'SOMENTE_ATUAL';
-export interface ModoReformaInfo { modo: ModoReforma; motivo?: string; updated_at?: string; }
+/**
+ * Preço com o IBS/CBS a partir de 2027. POR_FORA: o preço é o valor do produto
+ * e o cliente paga preço + IBS + CBS. EMBUTIDO: o preço negociado já contém o
+ * IBS/CBS e a nota do pedido tira o tributo do preço. Em 2026 não muda nada.
+ */
+export type CobrancaIBSCBS = 'POR_FORA' | 'EMBUTIDO';
+export interface ModoReformaInfo { modo: ModoReforma; cobranca?: CobrancaIBSCBS; motivo?: string; updated_at?: string; }
 
 export async function obterModo(): Promise<ModoReformaInfo> {
   const { data } = await httpClient.get(`${BASE}/modo`);
   return data as ModoReformaInfo;
 }
-export async function salvarModo(modo: ModoReforma, motivo?: string): Promise<void> {
-  await httpClient.put(`${BASE}/modo`, { modo, motivo: motivo || null });
+export async function salvarModo(modo: ModoReforma, motivo?: string, cobranca?: CobrancaIBSCBS): Promise<void> {
+  await httpClient.put(`${BASE}/modo`, { modo, motivo: motivo || null, ...(cobranca ? { cobranca } : {}) });
 }
 
 /** EMPRESA: cadastro da empresa; LEI: padrão da LC 214; PENDENTE: falta alíquota. */

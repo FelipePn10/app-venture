@@ -9,6 +9,8 @@ const BRANDING_LOGO_PATH = '/api/fiscal/config/logo';
 /** `"1"` Simples · `"2"` Lucro Presumido · `"3"` Lucro Real */
 export type RegimeTributario = '1' | '2' | '3';
 export type FocusAmbiente = 'homologacao' | 'producao';
+/** NACIONAL: NFS-e pelo emissor nacional (DPS, com IBS/CBS) · MUNICIPAL: padrão da prefeitura. */
+export type NFSePadrao = 'NACIONAL' | 'MUNICIPAL';
 
 export interface FiscalConfig {
   /** Id da configuração da empresa (a VNOT0100 grava esse id para a marca do e-mail). */
@@ -50,6 +52,7 @@ export interface FiscalConfig {
   vencimento_icms_dia: number;
   vencimento_ipi_dia: number;
   vencimento_pis_cofins_dia: number;
+  nfse_padrao: NFSePadrao;
 }
 
 export const MAX_BRANDING_LOGO_BYTES = 2 * 1024 * 1024;
@@ -103,6 +106,7 @@ function parseConfig(raw: unknown): FiscalConfig {
     vencimento_icms_dia: parseNum(o, 'vencimento_icms_dia', 'VencimentoIcmsDia'),
     vencimento_ipi_dia: parseNum(o, 'vencimento_ipi_dia', 'VencimentoIpiDia'),
     vencimento_pis_cofins_dia: parseNum(o, 'vencimento_pis_cofins_dia', 'VencimentoPisCofinsDia'),
+    nfse_padrao: parseStr(o, 'nfse_padrao', 'NFSePadrao') === 'MUNICIPAL' ? 'MUNICIPAL' : 'NACIONAL',
   };
 }
 
