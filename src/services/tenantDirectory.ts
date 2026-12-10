@@ -86,6 +86,20 @@ const FALLBACK_DIRECTORY: TenantDirectory = {
       apiUrl: 'https://usimac.api.venturerp.com',
       emailDomains: ['usimacusinagem.com.br'],
     },
+    {
+      id: 'lideraco',
+      name: 'Líder Aço',
+      apiUrl: 'https://lideraco.api.venturerp.com',
+      emailDomains: ['lideracoms.com.br'],
+      group: 'lideraco',
+    },
+    {
+      id: 'lideraco-treino',
+      name: 'Líder Aço — Treino',
+      apiUrl: 'https://lideraco-treino.api.venturerp.com',
+      emailDomains: [],
+      group: 'lideraco',
+    },
   ],
 };
 

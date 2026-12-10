@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## Correções
+- **Login da Líder Aço**: os e-mails @lideracoms.com.br entram no servidor da Líder Aço, com a opção de escolher o ambiente de Treino; antes caíam no servidor de outra empresa e davam "E-mail ou senha incorretos".
+
 ## [v1.19.32] — 2026-12-09
 
 ## Correções
