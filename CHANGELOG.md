@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.35] — 2026-12-15
+
 ## Novidades
 - **Cadastro de Funcionário**: ficha em abas (dados gerais, acesso e funções, habilitações e treinamentos, EPI e ferramentas, dados pessoais, ausências e ASO, histórico, desligamento e LGPD), com foto, papéis nas telas, crachá e PIN.
 - **Férias**: controle do período aquisitivo (direito pelas faltas, até 3 partes, prazo para gozar e aviso de dobra) e alerta de férias a vencer.
