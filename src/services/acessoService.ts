@@ -17,6 +17,8 @@ export interface MinhasPermissoes {
   perfis: string[];
   permissoes: PermissaoAcesso[];
   modulos: ModuloAcesso[];
+  /** Telas liberadas dentro dos módulos (módulo sem tela aqui = todas). */
+  telas?: string[];
 }
 
 export interface PerfilAcesso {
@@ -31,7 +33,9 @@ export interface PerfilAcesso {
 
 export interface PerfilAcessoDTO { nome: string; descricao?: string; ativo: boolean; permissoes: PermissaoAcesso[]; }
 
-export interface UsuarioAcesso { user_id: string; nome: string; email: string; papel: string; ativo: boolean; perfis: number[]; }
+export interface UsuarioAcesso { user_id: string; nome: string; email: string; papel: string; ativo: boolean; perfis: number[]; diretas: number; telas: number; }
+/** O que o administrador define para a pessoa: perfis (modelos) + permissões diretas + telas. */
+export interface AcessoDaPessoa { perfis: number[]; permissoes: PermissaoAcesso[]; telas: string[]; }
 
 export const ROTULO_ACAO: Record<AcaoAcesso, string> = {
   LER: 'Consultar', INCLUIR_ALTERAR: 'Incluir/alterar', EXCLUIR: 'Excluir',
@@ -67,4 +71,12 @@ export async function listarUsuariosAcesso(): Promise<UsuarioAcesso[]> {
 }
 export async function definirPerfisDoUsuario(userId: string, perfis: number[]): Promise<void> {
   await httpClient.put(`${BASE}/usuarios/${userId}/perfis`, { perfis });
+}
+export async function acessoDaPessoa(userId: string): Promise<AcessoDaPessoa> {
+  const { data } = await httpClient.get(`${BASE}/usuarios/${userId}/acesso`);
+  const a = (data ?? {}) as Partial<AcessoDaPessoa>;
+  return { perfis: a.perfis ?? [], permissoes: a.permissoes ?? [], telas: a.telas ?? [] };
+}
+export async function definirAcessoDaPessoa(userId: string, a: AcessoDaPessoa): Promise<void> {
+  await httpClient.put(`${BASE}/usuarios/${userId}/acesso`, a);
 }

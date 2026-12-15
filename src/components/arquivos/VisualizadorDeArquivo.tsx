@@ -58,6 +58,10 @@ export function VisualizadorDeArquivo({ arquivo, onFechar }: { arquivo: ArquivoP
   function corpo(): JSX.Element {
     if (erro) return <div className="erp-empty">{erro}</div>;
     if (!conteudo) return <div className="erp-empty">Carregando {arquivo.nome} ({tamanhoLegivel(arquivo.tamanho)})…</div>;
+    // A URL local nasce num efeito, um render DEPOIS do conteúdo: sem ela o
+    // visualizador DXF recebia url "" e falhava (QA-058).
+    const precisaDeUrl = arquivo.formato === "IMAGEM" || arquivo.formato === "VIDEO" || arquivo.formato === "DXF";
+    if (podeVer && precisaDeUrl && !urlLocal) return <div className="erp-empty">Abrindo {arquivo.nome}…</div>;
     if (!podeVer) {
       return (
         <div className="erp-empty">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { confirmar } from "@/components/ui/dialogos";
 import {
   type Certificado, baixarPdfCertificado, cancelarCertificado, emitirCertificado, listarCertificados,
 } from "@/services/qualidadeDocsService";
@@ -21,7 +22,7 @@ export function Vins0700Page(): JSX.Element {
 
   const recarregar = useCallback(async () => {
     setBusy(true);
-    try { setLista(await listarCertificados({ item: Number(filtro.item) || undefined, status: filtro.status })); }
+    try { setLista(await listarCertificados({ item: filtro.item.trim() || undefined, status: filtro.status })); }
     catch (e) { setFeedback({ type: "error", message: errMessage(e, "Falha ao carregar os certificados.") }); }
     finally { setBusy(false); }
   }, [filtro]);
@@ -48,6 +49,7 @@ export function Vins0700Page(): JSX.Element {
 
   async function cancelar() {
     if (!aberto) return;
+    if (!(await confirmar({ titulo: "Cancelar certificado", mensagem: `Cancelar o certificado ${aberto.numero}? O cancelamento não se desfaz.`, rotulo: "Cancelar certificado", tom: "perigo" }))) return;
     setBusy(true); setFeedback(null);
     try {
       const c = await cancelarCertificado(aberto.id, motivo);

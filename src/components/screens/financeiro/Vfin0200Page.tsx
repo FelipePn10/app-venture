@@ -5,7 +5,7 @@ import { confirmar, pedirTexto } from "@/components/ui/dialogos";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import {
   type ContaPagar, saldoContaPagar, type ContaPagarDTO, type AgingBucket, type BaixaPagamentoDTO, type ListFilters,
-  listContasPagar, createContaPagar, createContaPagarParcelada, baixarContaPagar, cancelContaPagar, agingPagar, approveContaPagar, agingTotal,
+  listContasPagar, createContaPagar, createContaPagarParcelada, baixarContaPagar, cancelContaPagar, agingPagar, approveContaPagar, rejectContaPagar, agingTotal,
   STATUS_TITULO_PAGAR, FORMAS_DE_PAGAMENTO, FORMA_PAGAMENTO_LABELS, TIPOS_DE_DOCUMENTO, rotuloTipoDocumento,
   diasDeAtraso, estaEmAberto, temFiltroAtivo,
 } from "@/services/financialService";
@@ -20,6 +20,7 @@ import {
 import { CarteiraFiltros } from "./CarteiraFiltros";
 import { ContasPagarPorPlanoView } from "./ContasPagarPorPlano";
 import { hojeLocal } from "@/utils/dataLocal";
+import { GraficoBarras, type Barra } from "@/components/ui/GraficoBarras";
 import { PlanoParcelasEditor } from "@/components/ui/PlanoParcelasEditor";
 import { type BlocoPlano, calcularPlano, dataMaisDias, planoEntradaMaisParcelas } from "@/utils/planoParcelas";
 
@@ -67,12 +68,12 @@ function statusPill(s: string): JSX.Element {
 
 /** Situação da aprovação, separada da situação do título: um título pode estar
  *  pendente de aprovação e já vencido, e são dois problemas diferentes. */
-function aprovacaoPill(s?: string): JSX.Element {
+function aprovacaoPill(s?: string, motivo?: string | null): JSX.Element {
   const x = (s || "").toUpperCase();
   if (!x) return <span className="erp-hint">—</span>;
   const cls = x.includes("APROVAD") ? "erp-badge-green" : x.includes("REJEIT") ? "erp-badge-red" : "erp-badge-amber";
   const rotulo = x.includes("APROVAD") ? "Aprovado" : x.includes("REJEIT") ? "Rejeitado" : "Aguardando aprovação";
-  return <span className={`erp-badge ${cls}`}>{rotulo}</span>;
+  return <span className={`erp-badge ${cls}`} title={motivo ? `Motivo: ${motivo}` : undefined}>{rotulo}</span>;
 }
 
 function celulaDeVencimento(c: ContaPagar): JSX.Element {
@@ -125,6 +126,33 @@ export function Vfin0200Page(): JSX.Element {
     } finally { setBusy(false); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+
+  // Gráficos da carteira filtrada: o que vence nas próximas semanas e em que tipo de documento está o saldo.
+  const graficos = useMemo(() => {
+    const hoje = new Date(`${hojeLocal()}T12:00:00`).getTime();
+    const DIA = 86_400_000;
+    const semanas: Barra[] = [{ chave: "vencido", rotulo: "Vencido", valor: 0, destaque: true, dica: "já passou do vencimento" },
+      ...Array.from({ length: 8 }, (_, i) => {
+        const d = new Date(hoje + i * 7 * DIA);
+        return { chave: `s${i}`, rotulo: `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`, valor: 0, dica: `semana que começa em ${d.toLocaleDateString("pt-BR")}` };
+      }),
+      { chave: "depois", rotulo: "Depois", valor: 0, dica: "mais de 8 semanas" }];
+    const porTipo = new Map<string, number>();
+    for (const c of list) {
+      if (!estaEmAberto(c.status)) continue;
+      const saldo = Math.round(saldoContaPagar(c) * 100);
+      if (saldo <= 0) continue;
+      const dias = Math.floor((new Date(`${(c.data_vencimento ?? "").slice(0, 10)}T12:00:00`).getTime() - hoje) / DIA);
+      const i = Number.isNaN(dias) ? -1 : dias < 0 ? 0 : Math.min(9, 1 + Math.floor(dias / 7));
+      if (i >= 0) semanas[i].valor += saldo;
+      const tipo = c.tipo_documento || "Sem tipo";
+      porTipo.set(tipo, (porTipo.get(tipo) ?? 0) + saldo);
+    }
+    const tipos = [...porTipo.entries()].sort((a, b) => b[1] - a[1]);
+    const barrasTipo: Barra[] = tipos.slice(0, 6).map(([t, v]) => ({ chave: t, rotulo: ({ FOLHA: "Folha (salários e guias)", NF_COMPRA: "NF de compra" } as Record<string, string>)[t] ?? t.replace(/_/g, " "), valor: v }));
+    if (tipos.length > 6) barrasTipo.push({ chave: "outros", rotulo: "Outros", valor: tipos.slice(6).reduce((s, [, v]) => s + v, 0) });
+    return { semanas, barrasTipo };
+  }, [list]);
 
   const setF = <K extends keyof ContaPagarDTO>(k: K, v: ContaPagarDTO[K]) => {
     setForm((p) => ({ ...p, [k]: v })); setFeedback(null);
@@ -224,7 +252,7 @@ export function Vfin0200Page(): JSX.Element {
   async function aprovar(c: ContaPagar) {
     setBusy(true); setFeedback(null);
     try {
-      await approveContaPagar(c.id, null);
+      await approveContaPagar(c.id);
       setFeedback({ type: "success", message: `Título ${c.numero_documento} aprovado para pagamento.` });
       await reload(filtros);
     } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
@@ -241,7 +269,7 @@ export function Vfin0200Page(): JSX.Element {
     if (motivo === null) return;
     setBusy(true); setFeedback(null);
     try {
-      await approveContaPagar(c.id, motivo.trim());
+      await rejectContaPagar(c.id, motivo.trim());
       setFeedback({ type: "success", message: `Título ${c.numero_documento} rejeitado.` });
       await reload(filtros);
     } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
@@ -379,6 +407,13 @@ export function Vfin0200Page(): JSX.Element {
                   </div>
                 )}
 
+                {list.length > 0 && (
+                  <div className="erp-graficos" style={{ marginBottom: 10 }}>
+                    <GraficoBarras titulo="Saldo em aberto por semana de vencimento" barras={graficos.semanas} vazio="Nada em aberto nos filtros atuais." />
+                    <GraficoBarras titulo="Saldo em aberto por tipo de documento" barras={graficos.barrasTipo} horizontal vazio="Nada em aberto nos filtros atuais." />
+                  </div>
+                )}
+
                 <CarteiraFiltros
                   filtros={filtros} onChange={setFiltros} onAplicar={() => { setFiltrosAplicados({ ...filtros }); void reload(filtros); }}
                   busy={busy} situacoes={STATUS_TITULO_PAGAR}
@@ -465,6 +500,7 @@ export function Vfin0200Page(): JSX.Element {
                             const saldo = saldoContaPagar(c);
                             const aberto = estaEmAberto(c.status);
                             const pendenteDeAprovacao = (c.status_aprovacao ?? "").toUpperCase().includes("PENDENTE");
+                            const rejeitado = (c.status_aprovacao ?? "").toUpperCase().includes("REJEIT");
                             return (
                               <tr key={c.id}>
                                 <td style={{ fontWeight: 600 }}>
@@ -491,7 +527,7 @@ export function Vfin0200Page(): JSX.Element {
                                 <td className="num">{money(c.valor_pago)}</td>
                                 <td className="num">{aberto ? money(saldo) : "—"}</td>
                                 <td>{statusPill(c.status)}</td>
-                                <td>{aprovacaoPill(c.status_aprovacao)}</td>
+                                <td>{aprovacaoPill(c.status_aprovacao, c.motivo_rejeicao)}</td>
                                 <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                                   {pendenteDeAprovacao && (
                                     <>
@@ -499,7 +535,7 @@ export function Vfin0200Page(): JSX.Element {
                                       <button className="erp-btn erp-btn-sm erp-btn-danger" onClick={() => void rejeitar(c)} disabled={busy}>Rejeitar</button>
                                     </>
                                   )}
-                                  {aberto && !pendenteDeAprovacao && (
+                                  {aberto && !pendenteDeAprovacao && !rejeitado && (
                                     <button className="erp-btn erp-btn-sm" onClick={() => abrirBaixa(c)} disabled={busy}>Pagar</button>
                                   )}
                                   {aberto && <button className="erp-btn erp-btn-sm erp-btn-danger" onClick={() => void cancelar(c)} disabled={busy}>Cancelar</button>}

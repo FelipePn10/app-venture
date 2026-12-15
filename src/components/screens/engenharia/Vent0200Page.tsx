@@ -5,7 +5,7 @@ import { createItem, updateItem, getItemTemplate, getActivationReadiness, type A
 import { listFiscalClassifications, type FiscalClassification } from "@/services/fiscalAdvancedService";
 import { errMessage, parseBool, parseNum, parseStr, unwrapObject, type Obj } from "@/services/fiscalShared";
 import { LookupField } from "@/components/ui/LookupField";
-import { loadCapacityLines, loadPdmGroups, loadPdmModifiers, loadBaseItems, loadWarehouses, loadItems, loadFiscalClassifications, loadCustomers } from "@/services/lookups";
+import { loadCapacityLines, loadPdmGroups, loadPdmModifiers, loadBaseItems, loadWarehouses, loadItems, loadFiscalClassifications, loadCustomers, loadPlanners, loadBuyers } from "@/services/lookups";
 import { modificadoresDoGrupo, obterModeloPDM, previaDaDescricaoPDM, type ModeloPDM, type PreviaPDM } from "@/services/pdmService";
 import { getControleDoItem, salvarControleDoItem } from "@/services/stockService";
 import { obterPerfil, salvarPerfil } from "@/services/posVendaService";
@@ -150,6 +150,9 @@ interface FormItem {
   /** Low Level Code: 1 = produto final, 2–8 intermediários, 9 = matéria-prima. */
   llc: string;
   lotMaximo: string;
+  /** Planejador e comprador do item: funcionários com a função no cadastro. */
+  planejador?: number;
+  compradorItem?: number;
   lotMinimo: string;
   lotMultiplo: string;
   estoqueSeguranca: string;
@@ -433,6 +436,8 @@ const formInicial: FormItem = {
   typePlanejamento: "NORMAL_MRP",
   llc: "2",
   lotMaximo: "",
+  planejador: undefined,
+  compradorItem: undefined,
   lotMinimo: "",
   lotMultiplo: "",
   estoqueSeguranca: "",
@@ -999,6 +1004,8 @@ export function Vent0200Page(): JSX.Element {
           maximum_stock: numero(form.maximumStock),
           safety_time_days: numero(form.tempoSeguranca),
           maximum_lot: numero(form.lotMaximo),
+          planner_employee_code: form.planejador ?? null,
+          buyer_employee_code: form.compradorItem ?? null,
         },
         supplies: {
           type_of_use: TIPO_UTILIZACAO_WIRE[form.tipoUtilizacao],
@@ -1220,6 +1227,8 @@ export function Vent0200Page(): JSX.Element {
       maximumStock: numText(planning, "maximum_stock"),
       tempoSeguranca: numText(planning, "safety_time_days"),
       lotMaximo: numText(planning, "maximum_lot"),
+      planejador: parseNum(planning, "planner_employee_code") || undefined,
+      compradorItem: parseNum(planning, "buyer_employee_code") || undefined,
       ...(() => {
         const rop = unwrapObject(planning["reorder_point"] ?? planning["ReorderPoint"]);
         const tr = parseNum(rop, "tr", "TR"), cm = parseNum(rop, "cm", "CM"), cr = parseNum(rop, "cr", "CR");
@@ -1667,6 +1676,10 @@ export function Vent0200Page(): JSX.Element {
                 : "o grupo ainda não tem setor de planejamento nem de compras: defina na VITE0116."}
             </small></div>
             <Campo c={3} rotulo="Tanque / linha de capacidade" dica="Só para quem usa a promessa de entrega por capacidade: a linha em que o item ocupa capacidade. Cadastre as linhas em VPME0102ITE (Parâmetros)."><LookupField<number> value={form.tanque ? Number(form.tanque) : undefined} loader={loadCapacityLines} entityLabel="tanque / linha" placeholder="Nenhuma" clearable onChange={(c) => setField("tanque", c ? String(c) : "")} /></Campo>
+          </Secao>
+          <Secao titulo="Responsáveis">
+            <Campo c={4} rotulo="Planejador (PCP)" dica="Quem cuida das sugestões do MRP deste item. Aparecem os funcionários com a função Planejador."><LookupField value={form.planejador} loader={loadPlanners} entityLabel="planejador" clearable placeholder="—" onChange={(c) => setField("planejador", c ? Number(c) : undefined)} /></Campo>
+            <Campo c={4} rotulo="Comprador" dica="Quem compra este item. Aparecem os funcionários com a função Comprador."><LookupField value={form.compradorItem} loader={loadBuyers} entityLabel="comprador" clearable placeholder="—" onChange={(c) => setField("compradorItem", c ? Number(c) : undefined)} /></Campo>
           </Secao>
           <Secao titulo="Tamanho do lote">
             <div className="erp-field erp-c12"><small className="erp-hint">Como o MRP arredonda a quantidade das ordens de compra e de fabricação. Ex.: precisa de 37, lote mínimo 50 e múltiplo 25 → ordem de 50.</small></div>

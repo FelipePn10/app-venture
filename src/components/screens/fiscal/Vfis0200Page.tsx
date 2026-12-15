@@ -592,6 +592,11 @@ export function Vfis0200Page(): JSX.Element {
                       <div className="erp-metric"><div className="erp-metric-label">Frete</div><div className="erp-metric-value">{money(previa.totais.valor_frete)}</div></div>
                       <div className="erp-metric"><div className="erp-metric-label">Desconto</div><div className="erp-metric-value">{money(previa.totais.valor_desconto)}</div></div>
                       <div className="erp-metric"><div className="erp-metric-label">Total da NF-e</div><div className="erp-metric-value">{money(previa.totais.valor_total_nf)}</div></div>
+                      {previa.totais.valor_total_com_tributos != null && (<>
+                        <div className="erp-metric"><div className="erp-metric-label">IBS</div><div className="erp-metric-value">{money(previa.totais.valor_ibs ?? 0)}</div></div>
+                        <div className="erp-metric"><div className="erp-metric-label">CBS</div><div className="erp-metric-value">{money(previa.totais.valor_cbs ?? 0)}</div></div>
+                        <div className="erp-metric"><div className="erp-metric-label">Total com IBS/CBS</div><div className="erp-metric-value">{money(previa.totais.valor_total_com_tributos)}</div></div>
+                      </>)}
                     </div>
                   </div>
                   <div className="erp-field erp-c12">

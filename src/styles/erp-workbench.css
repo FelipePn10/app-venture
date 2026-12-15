@@ -847,3 +847,51 @@ select.erp-input { appearance: none; cursor: pointer; padding-right: 26px;
 .erp-rosca-valor, .erp-rosca-pct, .erp-rosca-qtd { font-variant-numeric: tabular-nums; text-align: right; color: var(--v-text-2); }
 .erp-rosca-valor { color: var(--v-text); }
 .erp-rosca-vazia { color: var(--v-text-2); }
+
+/* Ficha de EPI (NR-6): só a ficha no papel, A4, tinta preta. */
+.ficha-epi-impressao { display: none; }
+@media print {
+  body.imprimindo-ficha-epi > *:not(.ficha-epi-impressao) { display: none !important; }
+  body.imprimindo-ficha-epi .ficha-epi-impressao { display: block; page: ficha-epi; }
+  html:has(body.imprimindo-ficha-epi), body.imprimindo-ficha-epi { background: #fff !important; }
+}
+@page ficha-epi { size: A4 portrait; margin: 12mm; }
+.ficha-epi { color: #111; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
+.ficha-epi h2 { margin: 0 0 8px; font-size: 15px; text-transform: uppercase; }
+.ficha-epi table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.ficha-epi th, .ficha-epi td { border: 1px solid #111; padding: 4px 5px; text-align: left; height: 18px; }
+.ficha-epi th { background: #eee; font-size: 9.5px; text-transform: uppercase; }
+.ficha-epi tr { break-inside: avoid; }
+.ficha-epi .termo { margin: 10px 0 36px; text-align: justify; line-height: 1.45; }
+.ficha-epi .assinaturas { display: flex; justify-content: space-between; gap: 40px; }
+.ficha-epi .assinaturas span { flex: 1; padding-top: 4px; border-top: 1px solid #111; text-align: center; }
+
+/* Foto do funcionário no cadastro. */
+.func-foto { display: grid; place-items: center; width: 72px; height: 72px; overflow: hidden; border-radius: 50%; border: 1px solid var(--v-border-strong); background: var(--v-surface-3); color: var(--v-text-3); font-size: 22px; font-weight: 700; }
+.func-foto img { width: 100%; height: 100%; object-fit: cover; }
+.func-foto-box { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+/* Ficha do funcionário: cabeçalho fixo acima das abas. */
+.func-ficha-head { display: flex; gap: 18px; align-items: center; padding: 12px 16px; margin-bottom: 10px; border: 1px solid var(--v-border); border-radius: 6px; background: var(--v-surface); }
+.func-ficha-head .func-ficha-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.func-ficha-head .func-ficha-nome { font-size: 18px; font-weight: 700; color: var(--v-text); }
+.func-ficha-head .func-ficha-sub { color: var(--v-text-3); }
+.func-ficha-head .func-ficha-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.func-lista tbody tr { cursor: pointer; }
+
+/* Campo com valor recusado pela tela (ex.: valor da folha ambíguo). */
+.erp-input.erp-input-error { border-color: var(--v-danger, #c0392b); background: var(--v-danger-bg, #fdecea); }
+
+/* Gráficos leves (SVG próprio, sem biblioteca) */
+.erp-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; width: 100%; }
+.erp-grafico { background: var(--v-surface); border: 1px solid var(--v-border); border-radius: var(--v-r-lg, 10px); padding: 12px 14px; min-width: 0; }
+.erp-grafico-titulo { font-size: 12px; font-weight: 600; color: var(--v-text-2); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; }
+.erp-grafico-valor { font-weight: 500; color: var(--v-text); }
+.erp-grafico g:focus { outline: none; }
+.erp-grafico g:focus-visible rect:first-of-type { stroke: var(--v-text-3); stroke-dasharray: 2 2; }
+.erp-barra-partes { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; background: var(--v-surface-2); }
+.erp-barra-partes > span { display: block; min-width: 2px; }
+.erp-grafico-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 11.5px; color: var(--v-text-2); }
+.erp-grafico-legenda i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.erp-grafico-legenda b { color: var(--v-text); font-weight: 600; }
+@media (forced-colors: active) { .erp-barra-partes > span { forced-color-adjust: none; border-right: 1px solid CanvasText; } }

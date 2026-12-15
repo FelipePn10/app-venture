@@ -15,7 +15,7 @@ import { LookupField } from "@/components/ui/LookupField";
 import { EntityName } from "@/components/ui/EntityName";
 import { PlacaDaFrota } from "@/components/ui/PlacaDaFrota";
 import { confirmar } from "@/components/ui/dialogos";
-import { loadShippingCarriers, loadItems, loadProductionOrders, loadPurchaseOrders, loadSalesOrders, loadWarehouses } from "@/services/lookups";
+import { loadShippingCarriers, loadCheckersById, loadDriversById, loadEmployeesById, loadItems, loadProductionOrders, loadPurchaseOrders, loadSalesOrders, loadWarehouses } from "@/services/lookups";
 import { CargasPanel } from "./CargasPanel";
 import { CuidadosDosItens } from "@/components/system/CuidadosDosItens";
 
@@ -39,9 +39,11 @@ export function Vexp0100Page(): JSX.Element {
   const [aba, setAba] = useState<"romaneios" | "cargas" | "pedido">("romaneios");
   const [itemForm, setItemForm] = useState<ShipmentItemDTO>({ ...EMPTY_ITEM });
   const [volForm, setVolForm] = useState<ShipmentVolumeDTO>({ ...EMPTY_VOL });
-  const [transport, setTransport] = useState<{ shipping_carrier_id?: number; freight_modality: string; freight_value: number; insurance_value: number; vehicle_plate: string; driver_name: string; antt_code: string; seals: string; estimated_delivery: string }>({ freight_modality: "CIF", freight_value: 0, insurance_value: 0, vehicle_plate: "", driver_name: "", antt_code: "", seals: "", estimated_delivery: "" });
+  const [transport, setTransport] = useState<{ shipping_carrier_id?: number; freight_modality: string; freight_value: number; insurance_value: number; vehicle_plate: string; driver_name: string; driver_employee_id?: number; antt_code: string; seals: string; estimated_delivery: string }>({ freight_modality: "CIF", freight_value: 0, insurance_value: 0, vehicle_plate: "", driver_name: "", antt_code: "", seals: "", estimated_delivery: "" });
   const [nfe, setNfe] = useState({ nfe_number: "", nfe_key: "", fiscal_exit_id: 0 });
   const [acceptDiv, setAcceptDiv] = useState(false);
+  /** Quem faz a etapa agora (separa ou confere); opcional. */
+  const [quem, setQuem] = useState<number | undefined>();
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [busy, setBusy] = useState(false);
 
@@ -57,7 +59,7 @@ export function Vexp0100Page(): JSX.Element {
     // depois de trocar de romaneio gravava os dados do anterior.
     const sh = d.shipment;
     setTransport({ shipping_carrier_id: sh.shipping_carrier_id, freight_modality: sh.freight_modality ?? "CIF", freight_value: sh.freight_value ?? 0,
-      insurance_value: sh.insurance_value ?? 0, vehicle_plate: sh.vehicle_plate ?? "", driver_name: sh.driver_name ?? "", antt_code: sh.antt_code ?? "",
+      insurance_value: sh.insurance_value ?? 0, vehicle_plate: sh.vehicle_plate ?? "", driver_name: sh.driver_name ?? "", driver_employee_id: sh.driver_employee_id, antt_code: sh.antt_code ?? "",
       seals: sh.seals ?? "", estimated_delivery: (sh.estimated_delivery ?? "").slice(0, 10) });
     setNfe({ nfe_number: sh.nfe_number ?? "", nfe_key: sh.nfe_key ?? "", fiscal_exit_id: sh.fiscal_exit_id ?? 0 });
     setAcceptDiv(false);
@@ -90,7 +92,7 @@ export function Vexp0100Page(): JSX.Element {
   // Linha já faturada pela NF-e saiu do estoque com a nota: a separação não a
   // reserva de novo, e a trilha de auditoria diz quantas foram.
   const separar = () => { const c = code(); if (!c) return; void run(async () => {
-    await separateShipment(c); await reload(c); setList(await listShipments());
+    await separateShipment(c, quem); setQuem(undefined); await reload(c); setList(await listShipments());
     let nota = "";
     try { nota = (await listEvents(c)).filter((e) => e.event === "SEPARATED").sort((x, y) => (y.created_at ?? "").localeCompare(x.created_at ?? ""))[0]?.note ?? ""; } catch { /* trilha indisponível: segue a mensagem padrão */ }
     const jaFaturado = nota.includes("NF-e");
@@ -197,9 +199,19 @@ export function Vexp0100Page(): JSX.Element {
         {selected && (
           <>
             <div className="erp-fieldset"><div className="erp-fieldset-head">Romaneio {selected.code} — {statusLabel(st)}{hasDivergence ? " · ⚠️ divergência" : ""}</div><div className="erp-fieldset-body">
+              {(selected.separator_employee_id || selected.checker_employee_id) && (
+                <div className="erp-text-muted" style={{ marginBottom: 6 }}>
+                  {selected.separator_employee_id && <span>Separado por <strong><EntityName code={selected.separator_employee_id} loader={loadEmployeesById} showCode={false} /></strong></span>}
+                  {selected.separator_employee_id && selected.checker_employee_id && " · "}
+                  {selected.checker_employee_id && <span>Conferido por <strong><EntityName code={selected.checker_employee_id} loader={loadEmployeesById} showCode={false} /></strong></span>}
+                </div>)}
+              {(st === "OPEN" || st === "SEPARATED") && (
+                <div className="erp-field erp-c4" style={{ marginBottom: 8 }}><label className="erp-label">{st === "OPEN" ? "Quem separa" : "Quem confere"}</label>
+                  <LookupField value={quem} loader={loadCheckersById} entityLabel="conferente" clearable placeholder="Não informar" onChange={(c) => setQuem(c ? Number(c) : undefined)} />
+                  <span className="erp-hint">Funcionários com a função "Conferente / separador".</span></div>)}
               <div className="erp-tgroup" style={{ flexWrap: "wrap", gap: 8 }}>
                 <button className="erp-btn erp-btn-primary" onClick={separar} disabled={busy || st !== "OPEN"}>Separar (reserva)</button>
-                <button className="erp-btn erp-btn-primary" onClick={() => step(conferShipment, "Romaneio conferido.")} disabled={busy || st !== "SEPARATED"}>Conferir</button>
+                <button className="erp-btn erp-btn-primary" onClick={() => step(async (c) => { await conferShipment(c, quem); setQuem(undefined); }, "Romaneio conferido.")} disabled={busy || st !== "SEPARATED"}>Conferir</button>
                 <label className="erp-tgroup-label" style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={acceptDiv} onChange={(e) => setAcceptDiv(e.target.checked)} /> aceitar divergência</label>
                 <button className="erp-btn erp-btn-primary" onClick={() => step((c) => shipShipment(c, acceptDiv), "Romaneio despachado.")} disabled={busy || st !== "CONFERRED"}>Despachar</button>
                 <button className="erp-btn erp-btn-danger" onClick={() => void confirmar({ titulo: "Cancelar romaneio", mensagem: "As reservas de estoque do romaneio são liberadas e ele não pode mais ser despachado.", assunto: `Romaneio ${selected?.code ?? ""}`, rotulo: "Cancelar romaneio", tom: "perigo" }).then((ok) => { if (ok) step((c) => cancelShipment(c, "Cancelado na tela"), "Romaneio cancelado (reservas liberadas)."); })} disabled={busy || st === "SHIPPED" || st === "CANCELLED"}>Cancelar</button>
@@ -264,7 +276,8 @@ export function Vexp0100Page(): JSX.Element {
               <div className="erp-field erp-c2"><label className="erp-label">Valor frete</label><input className="erp-input num" type="number" step="0.01" value={transport.freight_value || ""} onChange={(e) => setTransport((p) => ({ ...p, freight_value: Number(e.target.value) }))} /></div>
               <div className="erp-field erp-c3"><label className="erp-label">Transportadora</label><LookupField value={transport.shipping_carrier_id} loader={loadShippingCarriers} entityLabel="transportadora" placeholder="Manter a atual" clearable onChange={(c) => setTransport((p) => ({ ...p, shipping_carrier_id: c ? Number(c) : undefined }))} /></div>
               <div className="erp-field erp-c2"><label className="erp-label">Placa</label><PlacaDaFrota carrierId={transport.shipping_carrier_id ?? selected?.shipping_carrier_id} value={transport.vehicle_plate} onChange={(placa, v) => setTransport((p) => ({ ...p, vehicle_plate: placa, driver_name: v?.driver_name ?? p.driver_name }))} /></div>
-              <div className="erp-field erp-c3"><label className="erp-label">Motorista</label><input className="erp-input" value={transport.driver_name} onChange={(e) => setTransport((p) => ({ ...p, driver_name: e.target.value }))} /></div>
+              <div className="erp-field erp-c3"><label className="erp-label">Motorista da casa</label><LookupField value={transport.driver_employee_id} loader={loadDriversById} entityLabel="motorista" placeholder="Terceiro" clearable onChange={(c) => setTransport((p) => ({ ...p, driver_employee_id: c ? Number(c) : undefined }))} /></div>
+              <div className="erp-field erp-c3"><label className="erp-label">Motorista</label><input className="erp-input" value={transport.driver_name} disabled={!!transport.driver_employee_id} placeholder={transport.driver_employee_id ? "Nome do cadastro" : undefined} onChange={(e) => setTransport((p) => ({ ...p, driver_name: e.target.value }))} /></div>
               <div className="erp-field erp-c3"><label className="erp-label">ANTT / Lacres</label><input className="erp-input" placeholder="ANTT / lacres" value={transport.seals} onChange={(e) => setTransport((p) => ({ ...p, seals: e.target.value }))} /></div>
               <div className="erp-field erp-c3"><label className="erp-label">Previsão de entrega</label><input className="erp-input" type="date" value={transport.estimated_delivery} onChange={(e) => setTransport((p) => ({ ...p, estimated_delivery: e.target.value }))} /></div>
               <div className="erp-field erp-c3" style={{ alignSelf: "end" }}><button className="erp-btn erp-btn-primary" onClick={salvarTransporte} disabled={busy || st === "SHIPPED" || st === "CANCELLED"}>Salvar transporte</button></div>

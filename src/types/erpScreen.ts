@@ -128,11 +128,22 @@ export const MODULO_DE_PERMISSAO: Record<string, string> = {
   cadastros: 'cadastros',
 };
 
+/** Tela cujo módulo de permissão não é o da pasta do menu (o backend confere o RH). */
+export const PERMISSAO_DA_TELA: Record<string, string> = { VFUN0200: 'rh', VFUN0300: 'rh' };
+export const permissaoDa = (s: ErpScreen) => PERMISSAO_DA_TELA[s.code] ?? MODULO_DE_PERMISSAO[s.module] ?? '';
+/**
+ * Escolher a tela limita este módulo (o servidor confere as rotas do RH por
+ * tela): a ficha do funcionário abre no menu por Cadastros, mas escolhê-la
+ * libera os dados pessoais (RH) sem esconder os outros cadastros.
+ */
+export const TELA_LIMITA: Record<string, string> = { VFUN0100: 'rh' };
+const limitaDa = (s: ErpScreen) => TELA_LIMITA[s.code] ?? permissaoDa(s);
+
 /** Rotinas de uso pessoal que todo usuário abre, com qualquer perfil. */
 export const ROTINAS_PESSOAIS: readonly string[] = ['VSEC0100', 'VNOT0100', 'VAPR0100', 'VPEN0100'];
 
 /** Permissões do perfil, como o menu precisa (módulos que o usuário consulta). */
-export interface AcessoDoMenu { restrito: boolean; permissoes: { modulo: string; acao: string }[] }
+export interface AcessoDoMenu { restrito: boolean; permissoes: { modulo: string; acao: string }[]; telas?: string[] }
 
 /** As rotinas que o perfil enxerga. Perfis de escritório sem perfil de acesso enxergam tudo. */
 export function screensForRole(screens: ErpScreen[], role?: string, acesso?: AcessoDoMenu | null): ErpScreen[] {
@@ -141,7 +152,14 @@ export function screensForRole(screens: ErpScreen[], role?: string, acesso?: Ace
   }
   if (!acesso?.restrito || (role ?? '').toUpperCase() === 'ADMIN') return screens;
   const consulta = new Set(acesso.permissoes.filter((p) => p.acao === 'LER').map((p) => p.modulo));
-  return screens.filter((screen) => ROTINAS_PESSOAIS.includes(screen.code) || consulta.has(MODULO_DE_PERMISSAO[screen.module] ?? ''));
+  // Telas escolhidas: no módulo que tem alguma marcada, só elas; nos outros, todas.
+  const telas = new Set(acesso.telas ?? []);
+  const limitados = new Set(screens.filter((s) => telas.has(s.code)).map(limitaDa));
+  return screens.filter((screen) => {
+    if (ROTINAS_PESSOAIS.includes(screen.code)) return true;
+    const m = permissaoDa(screen);
+    return consulta.has(m) && (!limitados.has(m) || telas.has(screen.code));
+  });
 }
 
 export const ERP_SCREENS: ErpScreen[] = [
@@ -769,8 +787,20 @@ export const ERP_SCREENS: ErpScreen[] = [
   {
     code: "VFUN0100",
     title: "Cadastro de Funcionário",
-    description: "Cadastrar, editar e desativar funcionários (função, situação, flags).",
+    description: "Ficha do funcionário (cargo, setor, acesso, habilitações, EPI, RH, desligamento) e os cadastros de apoio: cargos, habilitações, EPIs, cursos e matriz de competências.",
     module: "cadastros",
+  },
+  {
+    code: "VFUN0300",
+    title: "Ponto e Banco de Horas",
+    description: "Importa o AFD do relógio de ponto, apura cada dia pela jornada, trata as marcações com motivo, controla o banco de horas com validade e fecha o mês com o arquivo para o contador.",
+    module: "cadastros",
+  },
+  {
+    code: "VFUN0200",
+    title: "Folha do Mês",
+    description: "Lança o resumo da folha que vem do contador (líquido de cada funcionário, FGTS, INSS, IRRF) como títulos no contas a pagar, com vencimento e centro de custo.",
+    module: "financeiro",
   },
   {
     code: "VLOC0100",
@@ -879,7 +909,7 @@ export const ERP_SCREENS: ErpScreen[] = [
   { code: "VVND0700", title: "Devolução de Venda", description: "Devolução do cliente pela NF de venda: NF-e de entrada própria ou NF do cliente, estoque de volta, abatimento, crédito, comissão e séries.", module: "comercial" },
   { code: "VVND0710", title: "Contrato de Venda", description: "Contrato de fornecimento com o cliente: itens com preço fixado, teto, vigência, programação e pedidos de chamada pelo saldo.", module: "comercial" },
   { code: "VAPR0100", title: "Aprovações", description: "Solicitações por alçada (crédito do pedido, política comercial do orçamento) e políticas de aprovação.", module: "cadastros" },
-  { code: "VADM0200", title: "Perfis de Acesso", description: "Perfis da empresa com permissão por módulo e ação, e os perfis de cada usuário.", module: "cadastros" },
+  { code: "VADM0200", title: "Acesso de Usuários", description: "O que cada pessoa vê e faz: módulos inteiros ou só algumas telas, com as ações (incluir, excluir, aprovar…), e perfis prontos como modelo. Administrador tem acesso total.", module: "cadastros" },
   { code: "VADM0300", title: "Espaço para Arquivos", description: "Quanto a empresa usa de espaço com desenhos, modelos 3D e PDFs, a cota da empresa e o tamanho máximo de cada arquivo.", module: "cadastros" },
 
 ];

@@ -89,6 +89,18 @@ export interface AppointmentDTO {
   /** Baixa automática da BOM proporcional à qtd produzida (backflush §18). */
   backflush_warehouse_id?: number;
   notes?: string;
+  /** Etapa da OF apontada: confere as habilitações exigidas pela operação/máquina. */
+  operation_id?: number;
+  /** Crachá do operador (no lugar de employee_id) e o PIN, quando a empresa exige. */
+  badge?: string;
+  pin?: string;
+  /** Horas do operador; vazio = o intervalo início–fim. */
+  hours?: number;
+  /** Ajudantes: cada um com as próprias horas (custo real por pessoa). */
+  crew?: { employee_id?: number; badge?: string; pin?: string; hours?: number }[];
+  /** Resposta: quem trabalhou e os avisos de habilitação. */
+  workers?: { employee_id: number; name: string; hours: string; qualification_missing?: string }[];
+  warnings?: string[];
 }
 
 export interface ConsumptionDTO {
@@ -242,6 +254,8 @@ function parseAppointment(raw: unknown): AppointmentDTO {
     appointment_date: parseStr(o, 'appointment_date', 'AppointmentDate') || undefined,
     machine_id: parseNum(o, 'machine_id', 'MachineID') || undefined,
     employee_id: parseNum(o, 'employee_id', 'EmployeeID') || undefined,
+    workers: Array.isArray(o.crew) ? (o.crew as AppointmentDTO['workers']) : undefined,
+    warnings: Array.isArray(o.warnings) ? (o.warnings as string[]) : undefined,
   };
 }
 
@@ -386,7 +400,9 @@ export async function cancelProductionOrder(id: number): Promise<ProductionOrder
  * cabeçalho a API recusava com 422 e não havia como apontar pela VPRO0900.
  */
 export async function appointProduction(dto: AppointmentDTO): Promise<AppointmentDTO> {
-  const { data } = await httpClient.post(`${BASE}/appointment`, dto, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+  const { workers: _w, warnings: _a, ...body } = dto;
+  void _w; void _a;
+  const { data } = await httpClient.post(`${BASE}/appointment`, body, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
   return parseAppointment(data);
 }
 export async function addConsumption(dto: ConsumptionDTO): Promise<ConsumptionDTO> {
@@ -424,9 +440,12 @@ export async function listOperations(id: number): Promise<OperationDTO[]> {
  * que a tela fazia — faz o backend pular o consumo inteiro (`amount <= 0`), e a
  * ferramenta nunca chega ao limite de troca.
  */
-export async function advanceOperation(operationId: number, status = 'IN_PROGRESS', actualHours = 0, reason = '', producedQty = 0): Promise<Obj> {
+export async function advanceOperation(operationId: number, status = 'IN_PROGRESS', actualHours = 0, reason = '', producedQty = 0,
+  quem: { employee_id?: number; pin?: string } = {}): Promise<Obj> {
+  // Sem operador, as horas ficam com o funcionário do próprio login (se houver).
   const { data } = await httpClient.post(`${BASE}/operations/advance`, {
     operation_id: operationId, status, actual_hours: actualHours, produced_qty: producedQty, reason,
+    ...(quem.employee_id ? { employee_id: quem.employee_id, pin: quem.pin || undefined } : {}),
   });
   return unwrapObject(data);
 }
@@ -740,6 +759,9 @@ export interface ProductionScanDTO {
   idempotency_key: string;
   device_id: string;
   employee_id?: number;
+  /** Crachá lido no posto (no lugar de employee_id) e o PIN, quando exigido. */
+  badge?: string;
+  pin?: string;
   good_quantity?: string;
   scrap_quantity?: string;
   hours?: string;
@@ -760,6 +782,8 @@ export interface ProductionScanResult {
   operation_status?: string;
   replayed?: boolean;
   auto_issues?: ProductionScanIssue[];
+  /** Avisos de habilitação (a empresa só avisa, não bloqueia). */
+  warnings?: string[];
 }
 export async function createProductionScanToken(dto: { production_order_id: number; operation_id?: number; valid_until?: string }): Promise<ProductionScanToken> {
   const { data } = await httpClient.post('/api/production-order/scanner/tokens', dto);

@@ -6,9 +6,10 @@ import { loadCostCentersById } from "@/services/lookups";
 import { useAuthStore } from "@/store/authStore";
 
 /*
- * Contatos, funções (com centro de custo, supervisor e gestor) e limite de
- * crédito do funcionário em edição na VFUN0100. Era a rotina genérica VAPS0400
- * ("Perfil de operadores APS"), que pedia o id interno do funcionário.
+ * Outros contatos do funcionário (além do e-mail e telefone de trabalho).
+ * As "funções" antigas (nome, centro de custo, supervisor, gestor) repetiam
+ * cargo, centro de custo e gestor do cadastro: só aparecem para quem já tem,
+ * e continuam gravadas.
  */
 export function PerfilFuncionarioPanel({ employeeId }: { employeeId: number }): JSX.Element {
   const isAdmin = useAuthStore((s) => s.user?.role?.toUpperCase() === "ADMIN");
@@ -27,14 +28,14 @@ export function PerfilFuncionarioPanel({ employeeId }: { employeeId: number }): 
   const gravar = async () => {
     if (p.contacts.some((c) => !c.value.trim()) || p.functions.some((f) => !f.function_name.trim())) { setFeedback({ type: "error", message: "Preencha o contato e o nome de cada função, ou remova a linha." }); return; }
     setBusy(true); setFeedback(null);
-    try { await saveEmployeeProfile(employeeId, p); setP(await getEmployeeProfile(employeeId)); setFeedback({ type: "success", message: "Contatos e funções gravados." }); }
+    try { await saveEmployeeProfile(employeeId, p); setP(await getEmployeeProfile(employeeId)); setFeedback({ type: "success", message: "Contatos gravados." }); }
     catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
   };
 
   return (
-    <div className="erp-fieldset"><div className="erp-fieldset-head">Contatos e funções</div><div className="erp-fieldset-body">
+    <div className="erp-fieldset"><div className="erp-fieldset-head">Outros contatos</div><div className="erp-fieldset-body">
       {feedback && <div className={`erp-field erp-c12 erp-feedback ${feedback.type}`}>{feedback.message}</div>}
-      <div className="erp-field erp-c6"><label className="erp-label">Contatos</label>
+      <div className="erp-field erp-c6">
         <table className="erp-grid">
           <thead><tr><th style={{ width: 110 }}>Tipo</th><th>Telefone / e-mail</th><th style={{ width: 70 }}>Principal</th><th style={{ width: 40 }} /></tr></thead>
           <tbody>
@@ -54,7 +55,7 @@ export function PerfilFuncionarioPanel({ employeeId }: { employeeId: number }): 
         </table>
         <button className="erp-btn erp-btn-sm" style={{ marginTop: 6 }} onClick={() => setP({ ...p, contacts: [...p.contacts, { contact_type: "PHONE", value: "", is_primary: p.contacts.length === 0 }] })}>+ Contato</button>
       </div>
-      <div className="erp-field erp-c6"><label className="erp-label">Funções</label>
+      {p.functions.length > 0 && <div className="erp-field erp-c6"><label className="erp-label">Funções (cadastro antigo)</label>
         <table className="erp-grid">
           <thead><tr><th>Função</th><th>Centro de custo</th><th style={{ width: 70 }}>Supervisor</th><th style={{ width: 60 }}>Gestor</th><th style={{ width: 40 }} /></tr></thead>
           <tbody>
@@ -73,11 +74,10 @@ export function PerfilFuncionarioPanel({ employeeId }: { employeeId: number }): 
             })}
           </tbody>
         </table>
-        <button className="erp-btn erp-btn-sm" style={{ marginTop: 6 }} onClick={() => setP({ ...p, functions: [...p.functions, { function_name: "", is_supervisor: false, is_manager: false }] })}>+ Função</button>
-      </div>
-      <div className="erp-field erp-c3"><label className="erp-label">Limite de crédito (R$)</label><input className="erp-input num" inputMode="decimal" value={p.credit_limit} onChange={(e) => setP({ ...p, credit_limit: e.target.value.replace(",", ".") })} /></div>
-      <div className="erp-field erp-c9" style={{ justifyContent: "flex-end" }}>
-        <button className="erp-btn erp-btn-primary" disabled={busy || !isAdmin} title={isAdmin ? undefined : "Somente o administrador altera contatos e funções"} onClick={() => void gravar()}>Gravar contatos e funções</button>
+        <span className="erp-hint">Hoje isso é o Cargo, o Centro de custo e o Gestor imediato, acima. Pode remover as linhas.</span>
+      </div>}
+      <div className="erp-field erp-c12" style={{ justifyContent: "flex-end" }}>
+        <button className="erp-btn erp-btn-primary" disabled={busy || !isAdmin} title={isAdmin ? undefined : "Somente o administrador altera os contatos"} onClick={() => void gravar()}>Gravar contatos</button>
       </div>
     </div></div>
   );

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { type ProductionOrderDTO } from "@/services/productionOrderService";
 import { destinoDaPeca, origemDaNecessidade } from "./identificacao";
 import { LookupField } from "@/components/ui/LookupField";
-import { loadCustomers, loadProjects } from "@/services/lookups";
+import { loadCustomers, loadEmployeesById, loadProjects } from "@/services/lookups";
+import { EntityName } from "@/components/ui/EntityName";
 
 /**
  * Reconhecer a OF sem decorar o número. "OF 194" sozinho não diz nada; a
@@ -34,6 +35,7 @@ export function IdentificacaoDaOF({ of, onAbrirOF, onEditar }: { of: ProductionO
     <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", marginTop: 6, fontSize: 12.5, alignItems: "center" }}>
       <span><span className="erp-text-muted">Cliente </span><strong>{x.customer_name || "—"}</strong></span>
       <span><span className="erp-text-muted">Projeto </span><strong>{x.project_code ? `${x.project_code}${x.project_name && x.project_name !== x.project_code ? ` — ${x.project_name}` : ""}` : "—"}</strong></span>
+      <span><span className="erp-text-muted">Responsável </span><strong>{of.employee_id ? <EntityName code={of.employee_id} loader={loadEmployeesById} showCode={false} /> : "—"}</strong></span>
       {necessidade && <span><span className="erp-text-muted">Atende </span><strong>{necessidade}</strong></span>}
       {x.level > 0 && (x.parent_order_id
         ? <span><span className="erp-text-muted">Componente para </span>

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## Novidades
+- **Cadastro de Funcionário**: ficha em abas (dados gerais, acesso e funções, habilitações e treinamentos, EPI e ferramentas, dados pessoais, ausências e ASO, histórico, desligamento e LGPD), com foto, papéis nas telas, crachá e PIN.
+- **Férias**: controle do período aquisitivo (direito pelas faltas, até 3 partes, prazo para gozar e aviso de dobra) e alerta de férias a vencer.
+- **Aprovações**: delegação para um substituto no período (ex.: férias); ele aprova em nome do titular e o histórico mostra os dois.
+- **Folha do Mês**: lança no contas a pagar o resumo do contador lido dos PDFs e da remessa, com holerite por pessoa, encargos e provisão de férias e 13º.
+- **Ponto e Banco de Horas**: importação do arquivo do relógio, jornadas, tratamento das marcações, banco com validade e arquivo para o contador.
+- **Chão de fábrica**: habilitação exigida por operação e máquina, PIN, ajudantes e custo real de mão de obra por pessoa; equipe do posto na capacidade da fábrica.
+- **Desligamento assistido**: passagem das pendências a outro responsável e bloqueio do login.
+- **Segurança do trabalho**: entrega de EPI com baixa no estoque e assinatura pelo PIN (ficha NR-6), ferramentas em posse, treinamentos e exigências do setor.
+- **Responsáveis nas telas**: comprador, planejador, inspetor, técnico, motorista, conferente e responsável da OF escolhidos entre os funcionários.
+
+## Correções
+- **Inspeção e qualidade**: cancelar lote, cancelar CAPA, baixar instrumento e cancelar certificado pedem confirmação; a CAPA não limpa o formulário quando a gravação falha.
+- **Planejamento**: um segundo clique enquanto a ação roda não a executa de novo.
+- **Nota fiscal**: a prévia mostra o IBS/CBS das notas de 2027.
+
 ## [v1.19.34] — 2026-12-10
 
 ## Novidades

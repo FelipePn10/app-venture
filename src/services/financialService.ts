@@ -109,6 +109,7 @@ export interface ContaPagar {
   data_emissao?: string;
   data_pagamento?: string;
   status_aprovacao?: string;
+  motivo_rejeicao?: string | null;
   fiscal_entry_id?: number;
   purchase_order_id?: number;
   plano_contas_id?: number;
@@ -434,6 +435,7 @@ function parsePagar(raw: unknown): ContaPagar {
     data_emissao: parseStr(o, 'data_emissao', 'DataEmissao') || undefined,
     data_pagamento: parseStr(o, 'data_pagamento', 'DataPagamento') || undefined,
     status_aprovacao: parseStr(o, 'status_aprovacao', 'StatusAprovacao') || undefined,
+    motivo_rejeicao: parseStr(o, 'motivo_rejeicao', 'MotivoRejeicao') || null,
     fiscal_entry_id: parseNum(o, 'fiscal_entry_id', 'FiscalEntryID') || undefined,
     purchase_order_id: parseNum(o, 'purchase_order_id', 'PurchaseOrderID') || undefined,
     plano_contas_id: parseNum(o, 'plano_contas_id', 'PlanoContasID') || undefined,
@@ -625,9 +627,12 @@ export async function createContaPagarParcelada(dto: ContaPagarDTO, parcelas: Ar
   const { data } = await httpClient.post(`${BASE}/contas-pagar/create-parcelada`, { ...dto, parcelas });
   return Number((data as { parcelas?: number })?.parcelas ?? parcelas.length);
 }
-export async function approveContaPagar(id: number, motivoRejeicao: string | null): Promise<ContaPagar> {
-  const { data } = await httpClient.post(`${BASE}/contas-pagar/${id}/approve`, { motivo_rejeicao: motivoRejeicao });
-  return parsePagar(data);
+export async function approveContaPagar(id: number): Promise<void> {
+  await httpClient.post(`${BASE}/contas-pagar/${id}/approve`, {});
+}
+/** Recusa o título: fica rejeitado com o motivo e nenhuma baixa o paga. */
+export async function rejectContaPagar(id: number, motivo: string): Promise<void> {
+  await httpClient.post(`${BASE}/contas-pagar/${id}/reject`, { motivo_rejeicao: motivo });
 }
 export async function baixarContaPagar(id: number, dto: BaixaPagamentoDTO): Promise<ContaPagar> {
   const { data } = await httpClient.post(`${BASE}/contas-pagar/${id}/baixar`, dto);
@@ -668,7 +673,7 @@ export async function agingReceber(): Promise<AgingBucket[]> {
 // ─── Fluxo de caixa & saldos ────────────────────────────────────────────────
 
 export async function getFluxoCaixa(start: string, end: string): Promise<FluxoCaixaItem[]> {
-  const { data } = await httpClient.get(`${BASE}/fluxo-caixa`, { params: { start_date: start, end_date: end } });
+  const { data } = await httpClient.get(`${BASE}/fluxo-caixa`, { params: { start, end } });
   return unwrapArray(data).map((raw) => {
     const o = unwrapObject(raw);
     return {
@@ -682,17 +687,22 @@ export async function getFluxoCaixa(start: string, end: string): Promise<FluxoCa
   });
 }
 
+/**
+ * O servidor devolve o previsto por DIA (`{ data, valor_entradas, valor_saidas, saldo }`);
+ * a tela lista entradas e saídas, então cada dia vira até duas linhas.
+ */
 export async function getFluxoProjetado(start: string): Promise<FluxoProjetadoItem[]> {
-  const { data } = await httpClient.get(`${BASE}/fluxo-projetado`, { params: { start_date: start } });
-  return unwrapArray(data).map((raw) => {
+  const { data } = await httpClient.get(`${BASE}/fluxo-projetado`, { params: { start } });
+  const out: FluxoProjetadoItem[] = [];
+  for (const raw of unwrapArray(data)) {
     const o = unwrapObject(raw);
-    return {
-      data_vencimento: parseStr(o, 'data_vencimento', 'DataVencimento'),
-      tipo: parseStr(o, 'tipo', 'Tipo'),
-      valor: parseNum(o, 'valor', 'Valor'),
-      descricao: parseStr(o, 'descricao', 'Descricao'),
-    };
-  });
+    const dia = parseStr(o, 'data', 'Data');
+    const entradas = parseNum(o, 'valor_entradas', 'ValorEntradas');
+    const saidas = parseNum(o, 'valor_saidas', 'ValorSaidas');
+    if (entradas > 0) out.push({ data_vencimento: dia, tipo: 'ENTRADA', valor: entradas, descricao: 'Recebimentos previstos no dia' });
+    if (saidas > 0) out.push({ data_vencimento: dia, tipo: 'SAIDA', valor: saidas, descricao: 'Pagamentos previstos no dia' });
+  }
+  return out;
 }
 
 export async function getSaldoContas(): Promise<SaldoConta[]> {
@@ -999,7 +1009,7 @@ function descreverArquivo(texto: string): string {
 }
 
 /** Gera o arquivo de remessa CNAB 240 (VFIN0610). */
-export async function gerarRemessaCnab240(remessa: { config: Obj; titulos: Obj[] }): Promise<Blob> {
+export async function gerarRemessaCnab240(remessa: { config: Obj; titulos: Obj[]; conta_bancaria_id?: number }): Promise<Blob> {
   const { data } = await httpClient.post<Blob>('/api/financial/cnab/remessa-240', remessa, { responseType: 'blob' });
   return data;
 }

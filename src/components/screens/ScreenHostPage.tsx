@@ -92,6 +92,8 @@ const Vfis0560Page = lazy(() => import("./fiscal/Vfis0560Page").then((m) => ({ d
 const Vfis0600Page = lazy(() => import("./fiscal/Vfis0600Page").then((m) => ({ default: m.Vfis0600Page })));
 const Vemp0100Page = lazy(() => import("./cadastros/Vemp0100Page").then((m) => ({ default: m.Vemp0100Page })));
 const Vfun0100Page = lazy(() => import("./cadastros/Vfun0100Page").then((m) => ({ default: m.Vfun0100Page })));
+const Vfun0200Page = lazy(() => import("./cadastros/Vfun0200Page").then((m) => ({ default: m.Vfun0200Page })));
+const Vfun0300Page = lazy(() => import("./cadastros/Vfun0300Page").then((m) => ({ default: m.Vfun0300Page })));
 const Vloc0100Page = lazy(() => import("./cadastros/Vloc0100Page").then((m) => ({ default: m.Vloc0100Page })));
 const Vcla0100Page = lazy(() => import("./cadastros/Vcla0100Page").then((m) => ({ default: m.Vcla0100Page })));
 const Vcal0100Page = lazy(() => import("./cadastros/Vcal0100Page").then((m) => ({ default: m.Vcal0100Page })));
@@ -239,6 +241,8 @@ const SCREEN_REGISTRY: Record<string, JSX.Element> = {
   // Cadastros & Plataforma (novas)
   VEMP0100: <Vemp0100Page />,
   VFUN0100: <Vfun0100Page />,
+  VFUN0200: <Vfun0200Page />,
+  VFUN0300: <Vfun0300Page />,
   VLOC0100: <Vloc0100Page />,
   VCLA0100: <Vcla0100Page />,
   VCAL0100: <Vcal0100Page />,
@@ -386,7 +390,8 @@ export function ScreenHostPage(): JSX.Element {
           arquivo carregar precisa dizer que está carregando, senão a janela
           pisca vazia e parece que a rotina não existe. */}
       {acessoLido ? (
-        <ScreenErrorBoundary>
+        // key: ao trocar de tela na mesma janela o erro da anterior não fica preso (QA-058).
+        <ScreenErrorBoundary key={code ?? ""}>
           <Suspense fallback={carregando}>
             {screen}
           </Suspense>

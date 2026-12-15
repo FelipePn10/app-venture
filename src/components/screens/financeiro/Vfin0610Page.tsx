@@ -1,4 +1,5 @@
 import { RetornoCnabAba } from "./RetornoCnabAba";
+import { PagamentosBancoAba } from "./PagamentosBancoAba";
 import { useEffect, useMemo, useState } from "react";
 import { type ContaBancaria, type ContaReceber, gerarRemessaCnab240, listContasBancarias, listContasReceber, saldoContaReceber } from "@/services/financialService";
 import { getFiscalConfig } from "@/services/fiscalConfigService";
@@ -9,6 +10,7 @@ import { EntityName } from "@/components/ui/EntityName";
 import { loadBankAccounts, loadCustomers } from "@/services/lookups";
 import { useAuthStore } from "@/store/authStore";
 import { nomeDoBanco } from "@/utils/bancos";
+import { configCnab, reservarNsaCobranca, salvarConfigCnab } from "@/services/pagamentoBancoService";
 import { documentoComMascara } from "@/utils/documentoFiscal";
 
 type Feedback = { type: "success" | "error" | "info"; message: string } | null;
@@ -32,8 +34,9 @@ const ESPECIES = [
  * no cadastro do cliente. Só o que é combinado com o banco se digita aqui.
  */
 export function Vfin0610Page(): JSX.Element {
-  const isAdmin = useAuthStore((s) => s.user?.role?.toUpperCase() === "ADMIN");
-  const [aba, setAba] = useState<"remessa" | "retorno">("remessa");
+  // Mesma regra do servidor (permissão financial:manage): administrador e usuário; consulta e operador só olham.
+  const podeGerar = useAuthStore((s) => ["ADMIN", "USER"].includes(s.user?.role?.toUpperCase() ?? ""));
+  const [aba, setAba] = useState<"remessa" | "retorno" | "pagamentos">("remessa");
   const [contaId, setContaId] = useState<number | undefined>();
   const [contas, setContas] = useState<ContaBancaria[]>([]);
   const [empresa, setEmpresa] = useState<{ cnpj: string; nome: string } | null>(null);
@@ -58,6 +61,12 @@ export function Vfin0610Page(): JSX.Element {
     })();
   }, []);
 
+  // Ao escolher a conta, vem o combinado com o banco e o nº da próxima remessa.
+  useEffect(() => {
+    if (!contaId) return;
+    configCnab(contaId).then((c) => { setConvenio(c.convenio); setAgenciaDv(c.agencia_dv); setCarteira(c.carteira); setEspecie(c.especie); setNsa(c.proximo_nsa_cobranca); })
+      .catch((e) => setFeedback({ type: "error", message: errMessage(e) }));
+  }, [contaId]);
   const conta = contas.find((c) => c.id === contaId);
   const visiveis = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -84,26 +93,32 @@ export function Vfin0610Page(): JSX.Element {
         const falta = [!c.documento && "CNPJ/CPF", !e?.logradouro && "endereço", !e?.municipio && "município", !e?.uf && "UF", !digitos(e?.cep) && "CEP"].filter(Boolean);
         if (falta.length) throw new Error(`O cliente ${c.nome} (título ${t.numero_documento}) está sem ${falta.join(", ")} no cadastro. Complete em VCLI0100 e gere de novo.`);
         return {
-          nosso_numero: String(t.id), numero_documento: t.numero_documento, vencimento: t.data_vencimento.slice(0, 10), valor: saldoContaReceber(t),
+          conta_receber_id: t.id, nosso_numero: String(t.id), numero_documento: t.numero_documento, vencimento: t.data_vencimento.slice(0, 10), valor: saldoContaReceber(t),
           emissao: (t.data_emissao ?? t.data_vencimento).slice(0, 10), sacado_nome: c.nome, sacado_tipo: digitos(c.documento).length === 11 ? 1 : 2,
           sacado_documento: digitos(c.documento), sacado_endereco: [e!.logradouro, e!.numero].filter(Boolean).join(" "), sacado_bairro: e!.bairro,
           sacado_cidade: e!.municipio, sacado_uf: e!.uf, sacado_cep: digitos(e!.cep),
         };
       });
+      // O número sai reservado no servidor: outra pessoa gerando ao mesmo tempo recebe o seguinte.
+      const numero = await reservarNsaCobranca(conta.id, nsa);
       const data = await gerarRemessaCnab240({
         config: {
           BankCode: conta.banco.padStart(3, "0"), BankName: (nomeDoBanco(conta.banco) || conta.descricao).toUpperCase(), CompanyName: empresa.nome, CompanyCNPJ: empresa.cnpj,
-          Agencia: conta.agencia, AgenciaDV: agenciaDv.trim(), Conta: conta.conta, ContaDV: conta.digito, Convenio: convenio.trim(), SequenceNSA: nsa,
-          Carteira: carteira.trim(), EspecieTitulo: especie, LayoutArquivo: "083", LayoutLote: "042",
+          Agencia: conta.agencia, AgenciaDV: agenciaDv.trim(), Conta: conta.conta, ContaDV: conta.digito, Convenio: convenio.trim(), SequenceNSA: numero,
+          // Versão do layout fica com o perfil de cada banco no servidor (antes fixava a do BB para todos).
+          Carteira: carteira.trim(), EspecieTitulo: especie,
         },
+        conta_bancaria_id: conta.id,
         titulos: linhas,
       });
       const url = URL.createObjectURL(data);
       const a = document.createElement("a");
-      a.href = url; a.download = `remessa-${conta.banco}-${String(nsa).padStart(6, "0")}.rem`; a.click();
+      a.href = url; a.download = `remessa-${conta.banco}-${String(numero).padStart(6, "0")}.rem`; a.click();
       URL.revokeObjectURL(url);
-      setFeedback({ type: "success", message: `Remessa ${nsa} gerada com ${linhas.length} título(s), R$ ${money(totalEscolhido)}. Envie o arquivo ao banco. Na próxima, use o número ${nsa + 1}.` });
-      setNsa(nsa + 1);
+      // Grava o nº usado e o combinado: na próxima remessa a tela já propõe o seguinte.
+      const cfg = await salvarConfigCnab(conta.id, { convenio: convenio.trim(), agencia_dv: agenciaDv.trim(), carteira: carteira.trim(), especie, ultimo_nsa_cobranca: numero });
+      setFeedback({ type: "success", message: `Remessa ${numero}${numero !== nsa ? ` (a ${nsa} já tinha sido usada)` : ""} gerada com ${linhas.length} título(s), R$ ${money(totalEscolhido)}. Envie o arquivo ao banco. A próxima será a nº ${cfg.proximo_nsa_cobranca}.` });
+      setNsa(cfg.proximo_nsa_cobranca);
     } catch (e) { setFeedback({ type: "error", message: e instanceof Error && !("isAxiosError" in e) ? e.message : errMessage(e, "Não foi possível gerar a remessa.") }); }
     finally { setBusy(false); }
   }
@@ -119,7 +134,7 @@ export function Vfin0610Page(): JSX.Element {
       <div className="erp-toolbar">
         <div className="erp-tgroup">
           <span className="erp-tgroup-label">Ações</span>
-          <button className="erp-btn erp-btn-primary" onClick={() => void gerar()} disabled={busy || !isAdmin || aba !== "remessa"} title={!isAdmin ? "Requer administrador" : undefined}>{busy && <span className="erp-spin" />}Gerar remessa</button>
+          <button className="erp-btn erp-btn-primary" onClick={() => void gerar()} disabled={busy || !podeGerar || aba !== "remessa"} title={!podeGerar ? "Seu perfil só consulta" : undefined}>{busy && <span className="erp-spin" />}Gerar remessa</button>
         </div>
       </div>
 
@@ -128,11 +143,12 @@ export function Vfin0610Page(): JSX.Element {
           <div className="erp-tabs">
             <button className={`erp-tab${aba === "remessa" ? " active" : ""}`} onClick={() => setAba("remessa")}>Remessa</button>
             <button className={`erp-tab${aba === "retorno" ? " active" : ""}`} onClick={() => setAba("retorno")}>Retorno</button>
+            <button className={`erp-tab${aba === "pagamentos" ? " active" : ""}`} onClick={() => setAba("pagamentos")}>Pagamentos</button>
           </div>
           <div className="erp-detail-body">
-            {aba === "retorno" ? <RetornoCnabAba /> : (<>
+            {aba === "pagamentos" ? <PagamentosBancoAba /> : aba === "retorno" ? <RetornoCnabAba /> : (<>
             {feedback && <div className={`erp-feedback ${feedback.type}`} role={feedback.type === "error" ? "alert" : undefined}>{feedback.message}</div>}
-            {!isAdmin && <div className="erp-feedback info">Só um administrador pode gerar a remessa.</div>}
+            {!podeGerar && <div className="erp-feedback info">Seu perfil só consulta: gerar a remessa é para administrador ou usuário do financeiro.</div>}
 
             <div className="erp-fieldset"><div className="erp-fieldset-head">Conta de cobrança</div><div className="erp-fieldset-body">
               <div className="erp-field erp-c6"><label className="erp-label erp-req">Conta bancária</label>
@@ -156,6 +172,7 @@ export function Vfin0610Page(): JSX.Element {
                 </select></div>
               <div className="erp-field erp-c2"><label className="erp-label erp-req" htmlFor="rem-nsa">Nº da remessa</label>
                 <input id="rem-nsa" className="erp-input num" type="number" min={1} value={nsa} onChange={(e) => setNsa(Number(e.target.value))} /></div>
+              <span className="erp-hint erp-c12">Convênio, dígito, carteira, espécie e o número da remessa ficam gravados na conta: na próxima, a tela já traz tudo e o número seguinte (o banco recusa número repetido). Mude o número só se o banco pedir.</span>
             </div></div>
 
             <div className="erp-fieldset"><div className="erp-fieldset-head">Títulos em aberto — <span style={{ fontWeight: 400, opacity: 0.65 }}>{escolhidos.length} marcado(s), R$ {money(totalEscolhido)}</span></div><div className="erp-fieldset-body">

@@ -51,6 +51,8 @@ export interface PurchaseOrderDTO {
   shipping_carrier_id?: number;
   redispatch_carrier_code?: number;
   redispatch_shipping_carrier_id?: number;
+  /** Comprador responsável: funcionário com a função Comprador. */
+  buyer_employee_code?: number;
   redispatch_freight_type?: string;
   redispatch_freight_value?: number;
   talao_number?: string;
@@ -248,6 +250,7 @@ function parseOrder(raw: unknown): PurchaseOrderDTO {
     carrier_code: parseNum(o, 'carrier_code', 'CarrierCode') || undefined,
     shipping_carrier_id: parseNum(o, 'shipping_carrier_id') || undefined,
     redispatch_shipping_carrier_id: parseNum(o, 'redispatch_shipping_carrier_id') || undefined,
+    buyer_employee_code: parseNum(o, 'buyer_employee_code') || undefined,
     redispatch_carrier_code: parseNum(o, 'redispatch_carrier_code', 'RedispatchCarrierCode') || undefined,
     redispatch_freight_type: parseStr(o, 'redispatch_freight_type', 'RedispatchFreightType') || undefined,
     redispatch_freight_value: parseNum(o, 'redispatch_freight_value', 'RedispatchFreightValue'),

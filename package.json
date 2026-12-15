@@ -46,6 +46,7 @@
     "test:nome-cliente": "node scripts/test-nome-cliente.mjs",
     "test:vencimento-credito": "node scripts/test-vencimento-credito.mjs",
     "test:chave-nfe": "node scripts/test-chave-nfe.mjs",
+    "test:trava-acao": "node scripts/test-trava-acao.mjs",
     "test:sped-efd": "node scripts/test-sped-efd.mjs",
     "test:commercial-regressions": "node scripts/validate-commercial-regressions.mjs",
     "test:commercial-round2": "node scripts/validate-commercial-round2.mjs",
@@ -74,7 +75,9 @@
     "sim:telas": "node scripts/ui-sim/varrer.mjs",
     "sim:explorar": "bash scripts/ui-sim/explorar-tudo.sh",
     "audit:grade": "node scripts/audit-grade.mjs",
-    "test:treino-banner": "node scripts/test-treino-banner.mjs"
+    "test:treino-banner": "node scripts/test-treino-banner.mjs",
+    "test:leitor-folha": "node scripts/test-leitor-folha.mjs",
+    "test:jornada": "node scripts/test-jornada.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.51.1",

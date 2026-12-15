@@ -66,6 +66,9 @@ export interface AvaliacaoLote {
 
 export interface LoteInspecao {
   id: number;
+  /** Funcionário que inspecionou (função Inspetor). */
+  inspector_employee_id?: number;
+  inspector_name?: string;
   numero: number;
   origem: OrigemLote;
   status: StatusLote;
@@ -95,7 +98,7 @@ export interface LoteInspecao {
   created_at: string;
 }
 
-export interface FiltroLotes { status?: string; origem?: string; item?: number; fornecedor?: number; ordem?: number; }
+export interface FiltroLotes { status?: string; origem?: string; item?: string | number; fornecedor?: number; ordem?: number; }
 
 export interface ResultadoDTO { characteristic_id: number; amostra_indice: number; valor?: string; conforme?: boolean; observacao?: string; instrument_id?: number; }
 
@@ -130,7 +133,8 @@ export interface AberturaDTO {
 // Quantidades vão como texto: o backend usa decimal e não perde a fração.
 export async function listarLotes(f: FiltroLotes = {}): Promise<LoteInspecao[]> {
   const params: Record<string, string> = {};
-  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '' && v !== 0) params[k] = String(v);
+  // item vai como item_code (código comercial, traduzido no servidor).
+  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '' && v !== 0) params[k === 'item' ? 'item_code' : k] = String(v);
   const { data } = await httpClient.get(BASE, { params });
   return (data ?? []) as LoteInspecao[];
 }
@@ -144,6 +148,11 @@ export async function abrirLote(dto: AberturaDTO): Promise<LoteInspecao> {
 }
 export async function gravarResultados(id: number, resultados: ResultadoDTO[]): Promise<LoteInspecao> {
   const { data } = await httpClient.post(`${BASE}/${id}/resultados`, { resultados });
+  return data as LoteInspecao;
+}
+/** Troca (ou tira, com undefined) o inspetor de um lote aberto. */
+export async function definirInspetor(id: number, employeeId?: number): Promise<LoteInspecao> {
+  const { data } = await httpClient.put(`${BASE}/${id}/inspetor`, { inspector_employee_id: employeeId ?? null });
   return data as LoteInspecao;
 }
 export async function decidirLote(id: number, dto: DecisaoDTO): Promise<LoteInspecao> {

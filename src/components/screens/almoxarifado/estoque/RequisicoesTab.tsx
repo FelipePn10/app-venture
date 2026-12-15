@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { atenderRequisicao, cancelarRequisicao, criarRequisicao, listarRequisicoes, type RequisicaoDTO } from "@/services/stockService";
 import { LookupField } from "@/components/ui/LookupField";
 import { EntityName } from "@/components/ui/EntityName";
-import { loadCostCenters, loadItems, loadWarehouseAddresses, loadWarehouses } from "@/services/lookups";
+import { loadCostCenters, loadEmployees, loadItems, loadWarehouseAddresses, loadWarehouses } from "@/services/lookups";
 import { dataBR, qtd, useAcao } from "./comum";
 import { FeedbackBox } from "./ui";
 import { CuidadosDosItens } from "@/components/system/CuidadosDosItens";
@@ -22,7 +22,7 @@ export function RequisicoesTab() {
   const { busy, feedback, setFeedback, run } = useAcao();
   const [lista, setLista] = useState<RequisicaoDTO[]>([]);
   const [status, setStatus] = useState("");
-  const [nova, setNova] = useState({ warehouse_id: 0, destination_warehouse_id: undefined as number | undefined, requester_name: "", cost_center_code: undefined as number | undefined, needed_date: "", notes: "" });
+  const [nova, setNova] = useState({ warehouse_id: 0, destination_warehouse_id: undefined as number | undefined, requester_name: "", requester_employee_code: undefined as number | undefined, cost_center_code: undefined as number | undefined, needed_date: "", notes: "" });
   const [linhas, setLinhas] = useState<Linha[]>([{ item_code: "", quantity: "" }]);
   const [aberta, setAberta] = useState<number | null>(null);
   const [entrega, setEntrega] = useState<Record<number, string>>({});
@@ -35,7 +35,7 @@ export function RequisicoesTab() {
     const itens = linhas.filter((l) => l.item_code && Number(l.quantity.replace(",", ".")) > 0);
     if (!nova.warehouse_id || itens.length === 0) { setFeedback({ type: "error", message: "Informe o almoxarifado e ao menos um item com quantidade." }); return; }
     const r = await criarRequisicao({
-      warehouse_id: nova.warehouse_id, destination_warehouse_id: nova.destination_warehouse_id, requester_name: nova.requester_name || undefined, cost_center_code: nova.cost_center_code,
+      warehouse_id: nova.warehouse_id, destination_warehouse_id: nova.destination_warehouse_id, requester_name: nova.requester_name || undefined, requester_employee_code: nova.requester_employee_code, cost_center_code: nova.cost_center_code,
       needed_date: nova.needed_date || undefined, notes: nova.notes || undefined,
       items: itens.map((l) => ({ item_code: l.item_code, quantity: Number(l.quantity.replace(",", ".")) })),
     });
@@ -75,7 +75,9 @@ export function RequisicoesTab() {
         <LookupField value={nova.warehouse_id || undefined} loader={loadWarehouses} entityLabel="almoxarifado" onChange={(c) => setNova((p) => ({ ...p, warehouse_id: c ? Number(c) : 0 }))} /></div>
       <div className="erp-field erp-c3"><label className="erp-label">Transferir para</label>
         <LookupField value={nova.destination_warehouse_id} loader={loadWarehouses} entityLabel="almoxarifado de destino" placeholder="Consumo no centro de custo" clearable onChange={(c) => setNova((p) => ({ ...p, destination_warehouse_id: c ? Number(c) : undefined }))} /></div>
-      <div className="erp-field erp-c3"><label className="erp-label">Solicitante</label><input className="erp-input" value={nova.requester_name} onChange={(e) => setNova((p) => ({ ...p, requester_name: e.target.value }))} /></div>
+      {/* Funcionário: a requisição passa para outra pessoa no desligamento de quem pediu. */}
+      <div className="erp-field erp-c3"><label className="erp-label">Solicitante</label><LookupField value={nova.requester_employee_code} loader={loadEmployees} entityLabel="funcionário" clearable placeholder="Funcionário que pede"
+        onChange={(c, o) => setNova((p) => ({ ...p, requester_employee_code: c ? Number(c) : undefined, requester_name: c ? (o?.label ?? p.requester_name) : "" }))} /></div>
       <div className="erp-field erp-c3"><label className="erp-label">Centro de custo</label>
         <LookupField value={nova.cost_center_code} loader={loadCostCenters} entityLabel="centro de custo" clearable onChange={(c) => setNova((p) => ({ ...p, cost_center_code: c ? Number(c) : undefined }))} /></div>
       <div className="erp-field erp-c3"><label className="erp-label">Necessário em</label><input className="erp-input" type="date" value={nova.needed_date} onChange={(e) => setNova((p) => ({ ...p, needed_date: e.target.value }))} /></div>

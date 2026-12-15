@@ -182,9 +182,9 @@ export function Vfis0670Page(): JSX.Element {
               )}
               <div className="erp-fieldset"><div className="erp-fieldset-head">Como funciona</div><div className="erp-fieldset-body"><div className="erp-field erp-c12">
                 <small>
-                  Sem cadastro, vale a lei: 2026 com CBS 0,9% e IBS estadual 0,1%; 2027 e 2028 com IBS estadual 0,05% e municipal 0,05%.
-                  A CBS de 2027 em diante é a alíquota de referência fixada pela União menos 0,1 ponto (LC 214/2025, art. 347): cadastre-a com o
-                  fundamento antes da primeira nota do ano — sem ela a NF-e é recusada antes de ir à SEFAZ.
+                  Sem cadastro, vale a lei: 2026 com CBS 0,9% e IBS estadual 0,1%; 2027 com CBS 10,4% (referência de 10,5% fixada pelo Senado
+                  menos 0,1 ponto — LC 214/2025, art. 347), IBS estadual 0,05% e municipal 0,05%; 2028 com IBS estadual 0,05% e municipal 0,05%.
+                  A CBS de 2028 ainda não foi publicada: cadastre-a com o fundamento antes da primeira nota do ano — sem ela a NF-e é recusada antes de ir à SEFAZ.
                 </small>
               </div></div></div>
 

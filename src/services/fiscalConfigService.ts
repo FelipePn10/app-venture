@@ -77,7 +77,8 @@ function parseConfig(raw: unknown): FiscalConfig {
     cnpj_empresa: parseStr(o, 'cnpj_empresa', 'CnpjEmpresa'),
     razao_social: parseStr(o, 'razao_social', 'RazaoSocial'),
     ie_empresa: parseStr(o, 'ie_empresa', 'IeEmpresa'),
-    regime_tributario: (['1', '2', '3'].includes(regime) ? regime : '3') as RegimeTributario,
+    // Texto antigo da coluna ("simples_nacional", "lucro_real") vira o código, pela mesma regra do servidor.
+    regime_tributario: (/^1$|simples/i.test(regime) ? '1' : /^2$|presumido/i.test(regime) ? '2' : '3') as RegimeTributario,
     uf_empresa: parseStr(o, 'uf_empresa', 'UfEmpresa'),
     logradouro: parseStr(o, 'logradouro', 'Logradouro'),
     numero: parseStr(o, 'numero', 'Numero'),

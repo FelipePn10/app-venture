@@ -73,7 +73,7 @@ function parseOrder(raw: unknown): MaintOrderDTO {
 // ─── Planos ───────────────────────────────────────────────────────────────────
 
 export async function listPlans(active: boolean): Promise<MaintPlanDTO[]> {
-  const { data } = await httpClient.get(`${BASE}/plans`, { params: active ? { active: true } : undefined });
+  const { data } = await httpClient.get(`${BASE}/plans`, { params: { active } });
   return unwrapArray(data).map(parsePlan);
 }
 export async function getPlan(id: number): Promise<MaintPlanDTO> {
