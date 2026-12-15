@@ -43,6 +43,7 @@ export function Vemp0100Page(): JSX.Element {
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [busy, setBusy] = useState(false);
   const [semIdentificacao, setSemIdentificacao] = useState(false);
+  const [regimeTravado, setRegimeTravado] = useState(false);
   function setF<K extends keyof EnterpriseDTO>(k: K, v: EnterpriseDTO[K]) { setForm((p) => ({ ...p, [k]: v })); setFeedback(null); }
 
   const carregar = useCallback(async () => {
@@ -50,11 +51,12 @@ export function Vemp0100Page(): JSX.Element {
     try {
       const d = await getIdentificacao();
       setSemIdentificacao(d == null);
-      setForm(d ? { ...EMPTY, ...d } : EMPTY);
+      setRegimeTravado(d?.regime_travado ?? false);
+      setForm(d ? { ...EMPTY, ...d.dados } : EMPTY);
     } catch (e) { setFeedback({ type: "error", message: errMessage(e, "Falha ao carregar a identificação da empresa.") }); }
     finally { setBusy(false); }
   }, []);
-  useEffect(() => { if (aba === "atual") void carregar(); else { setForm(EMPTY); setFeedback(null); } }, [aba, carregar]);
+  useEffect(() => { if (aba === "atual") void carregar(); else { setForm(EMPTY); setFeedback(null); setRegimeTravado(false); } }, [aba, carregar]);
 
   function conferir(): string | null {
     if (!form.cnpj.trim() || !form.razao_social.trim() || !form.uf.trim()) return "CNPJ, Razão Social e UF são obrigatórios.";
@@ -127,7 +129,12 @@ export function Vemp0100Page(): JSX.Element {
           {campo("nome_fantasia", "Nome Fantasia", "erp-c3")}
           {campo("inscricao_estadual", "Inscrição Estadual", "erp-c3")}
           {campo("inscricao_municipal", "Inscrição Municipal", "erp-c3", { maxLength: 20, title: "Sai como a inscrição do prestador na NFS-e; a maioria das prefeituras recusa a nota sem ela." })}
-          <div className="erp-field erp-c4"><label className="erp-label erp-req">Regime Tributário</label><select className="erp-input" value={form.regime_tributario} disabled={!isAdmin} onChange={(e) => setF("regime_tributario", e.target.value)}>{REGIMES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}</select></div>
+          <div className="erp-field erp-c4"><label className="erp-label erp-req">Regime Tributário</label><select className="erp-input" id="emp-regime" value={form.regime_tributario} disabled={!isAdmin || regimeTravado}
+            title={regimeTravado ? "A empresa já tem notas, entradas, folha ou provisão calculadas com este regime" : undefined}
+            onChange={(e) => setF("regime_tributario", e.target.value)}>{REGIMES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}</select>
+            {regimeTravado
+              ? <span className="erp-field-hint" role="note">🔒 Travado: já há movimento calculado com este regime. Uma troca de regime (ex.: saída do Simples na virada do ano) é feita pelo suporte da Venture.</span>
+              : <span className="erp-field-hint">Defina com cuidado: depois da primeira nota, entrada, folha ou provisão o regime fica travado.</span>}</div>
           {campo("telefone", "Telefone", "erp-c2", { placeholder: "41999990000" })}
           {campo("email", "E-mail", "erp-c3")}
         </div></div>

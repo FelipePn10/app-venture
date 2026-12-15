@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmar } from "@/components/ui/dialogos";
 import {
   type AlmoxDestino, type DecisaoDTO, type LoteInspecao, type OrigemLote, type ResultadoDTO,
-  abrirLote, almoxarifadosParaDecisao, cancelarLote, decidirLote, desvincularLaudo, gravarResultados, listarLotes, obterLote, vincularLaudo,
+  abrirLote, almoxarifadosParaDecisao, cancelarLote, decidirLote, definirInspetor, desvincularLaudo, gravarResultados, listarLotes, obterLote, vincularLaudo,
+  type CaracteristicaLote,
 } from "@/services/loteInspecaoService";
 import {
   type ItemSupplierQualityReport, downloadItemSupplierQualityReport, listItemSupplierQualityReports, listItemSuppliers,
@@ -11,7 +13,7 @@ import { type Instrumento, listarInstrumentos, normalizarGrupo } from "@/service
 import { errMessage } from "@/services/fiscalShared";
 import { ExportButton } from "@/components/ui/ExportButton";
 import { LookupField } from "@/components/ui/LookupField";
-import { loadItems, loadSuppliers } from "@/services/lookups";
+import { loadInspectorsById, loadItems, loadSuppliers } from "@/services/lookups";
 import { useAcessoStore } from "@/store/acessoStore";
 import { useAuthStore } from "@/store/authStore";
 
@@ -50,6 +52,9 @@ const decisaoVazia = (): FormDecisao => ({
   tratamento: "", motivo: "", afetaIQF: true, producaoIrregular: false,
 });
 
+// Característica variável sem limites: a conformidade é do inspetor.
+const semLimites = (c: CaracteristicaLote) => c.tipo === "VARIAVEL" && c.minimo == null && c.maximo == null;
+
 export function Vins0300Page(): JSX.Element {
   const isAdmin = useAuthStore((s) => s.user?.role?.toUpperCase() === "ADMIN");
   const acesso = useAcessoStore((s) => s.acesso);
@@ -76,7 +81,7 @@ export function Vins0300Page(): JSX.Element {
   const recarregar = useCallback(async () => {
     setBusy(true);
     try {
-      setLista(await listarLotes({ status: filtro.status, origem: filtro.origem, item: Number(filtro.item) || undefined, fornecedor: Number(filtro.fornecedor) || undefined }));
+      setLista(await listarLotes({ status: filtro.status, origem: filtro.origem, item: filtro.item.trim() || undefined, fornecedor: Number(filtro.fornecedor) || undefined }));
     } catch (e) {
       setFeedback({ type: "error", message: errMessage(e, "Falha ao carregar os lotes de inspeção.") });
     } finally { setBusy(false); }
@@ -151,14 +156,17 @@ export function Vins0300Page(): JSX.Element {
         const cel = celulas[`${c.id}:${u}`];
         if (!cel) continue;
         const atual = aberto.resultados.find((r) => r.characteristic_id === c.id && r.amostra_indice === u);
+        // Trocar só o instrumento também é alteração (antes era descartada).
+        const mesmoInstrumento = !atual || (atual.instrument_id ?? undefined) === instrumento;
         if (c.tipo === "VARIAVEL") {
           if (cel.valor.trim() === "") continue;
           const v = textoNum(cel.valor);
-          if (atual && atual.valor != null && Number(atual.valor) === Number(v)) continue;
+          const mesmoConforme = !semLimites(c) || !atual || cel.conforme === "" || atual.conforme === (cel.conforme === "S");
+          if (atual && atual.valor != null && Number(atual.valor) === Number(v) && mesmoInstrumento && mesmoConforme) continue;
           envio.push({ characteristic_id: c.id, amostra_indice: u, valor: v, conforme: cel.conforme === "" ? undefined : cel.conforme === "S", instrument_id: instrumento });
         } else {
           if (cel.conforme === "") continue;
-          if (atual && atual.conforme === (cel.conforme === "S")) continue;
+          if (atual && atual.conforme === (cel.conforme === "S") && mesmoInstrumento) continue;
           envio.push({ characteristic_id: c.id, amostra_indice: u, conforme: cel.conforme === "S", instrument_id: instrumento });
         }
       }
@@ -198,6 +206,7 @@ export function Vins0300Page(): JSX.Element {
 
   async function cancelar() {
     if (!aberto) return;
+    if (!(await confirmar({ titulo: "Cancelar lote", mensagem: `Cancelar o lote ${aberto.numero}? O cancelamento não se desfaz.`, rotulo: "Cancelar lote", tom: "perigo" }))) return;
     setBusy(true); setFeedback(null);
     try {
       const l = await cancelarLote(aberto.id, motivoCancel);
@@ -342,6 +351,14 @@ export function Vins0300Page(): JSX.Element {
                     {aberto.warehouse_id ? <> · retido em <b>{nomeAlmox(aberto.warehouse_id)}</b></> : <> · sem estoque retido</>}
                     {aberto.chave_amostragem ? <> · {rotuloDaChave(aberto.chave_amostragem)}</> : null}
                   </p>
+                  {aberto.status === "ABERTO" ? (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", margin: "6px 0 0", maxWidth: 520 }}>
+                      <span>Inspetor</span>
+                      <div style={{ flex: 1 }}><LookupField value={aberto.inspector_employee_id} loader={loadInspectorsById} entityLabel="inspetor" clearable
+                        placeholder="Quem grava os resultados, se tiver login ligado a um funcionário"
+                        onChange={(c) => { definirInspetor(aberto.id, c ? Number(c) : undefined).then(setAberto).catch((e) => setFeedback({ type: "error", message: errMessage(e) })); }} /></div>
+                    </div>
+                  ) : <p style={{ margin: "6px 0 0" }}>Inspetor: <b>{aberto.inspector_name || "—"}</b></p>}
                   <p style={{ margin: "6px 0 0" }}>
                     {aberto.pulado ? "Skip-lot: o procedimento libera este lote sem amostra."
                       : aberto.plano ? <>Amostragem: letra {aberto.plano.letra || "—"}, severidade {aberto.plano.severidade?.toLowerCase()}, inspecionar <b>{aberto.plano.n}</b>{aberto.plano.cem_por_cento ? " (100 %)" : ""}, aceitar com até <b>{aberto.plano.ac}</b> não conforme(s).</>
@@ -384,8 +401,19 @@ export function Vins0300Page(): JSX.Element {
                                 return (
                                   <td key={c.id} style={estilo}>
                                     {c.tipo === "VARIAVEL"
-                                      ? <input className="erp-input" style={{ minWidth: 80 }} inputMode="decimal" disabled={aberto.status !== "ABERTO"} value={cel.valor}
-                                        onChange={(e) => setCelulas((m) => ({ ...m, [k]: { ...cel, valor: e.target.value } }))} />
+                                      ? <>
+                                        <input className="erp-input" style={{ minWidth: 80 }} inputMode="decimal" disabled={aberto.status !== "ABERTO"} value={cel.valor}
+                                          aria-label={`Valor de ${c.nome}, amostra ${u}`}
+                                          onChange={(e) => setCelulas((m) => ({ ...m, [k]: { ...cel, valor: e.target.value } }))} />
+                                        {/* Sem mínimo e máximo o servidor não decide: o inspetor diz se está conforme. */}
+                                        {semLimites(c) && (
+                                          <select className="erp-input" style={{ marginTop: 4 }} disabled={aberto.status !== "ABERTO"} value={cel.conforme}
+                                            aria-label={`Conformidade de ${c.nome}, amostra ${u}`}
+                                            onChange={(e) => setCelulas((m) => ({ ...m, [k]: { ...cel, conforme: e.target.value as Celula["conforme"] } }))}>
+                                            <option value="">conforme?</option><option value="S">Conforme</option><option value="N">Não conforme</option>
+                                          </select>
+                                        )}
+                                      </>
                                       : <select className="erp-input" disabled={aberto.status !== "ABERTO"} value={cel.conforme}
                                         onChange={(e) => setCelulas((m) => ({ ...m, [k]: { ...cel, conforme: e.target.value as Celula["conforme"] } }))}>
                                         <option value="">—</option><option value="S">Conforme</option><option value="N">Não conforme</option>

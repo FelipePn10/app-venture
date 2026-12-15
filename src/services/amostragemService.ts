@@ -91,8 +91,9 @@ export async function tabelasAmostragem(): Promise<TabelasAmostragem> {
 export interface PlanoDoLote { plano: PlanoAmostragem; inspecionar: boolean; suspensa: boolean; estado: EstadoAmostragem; }
 
 /** Plano do próximo lote do item pela severidade corrente — só consulta, não registra nada. */
-export async function planoDoLote(procedimento: number, item: number, chave: string, quantidade: string): Promise<PlanoDoLote> {
-  const { data } = await httpClient.get(`${BASE}/plano-do-lote`, { params: { procedimento, item, chave, quantidade } });
+export async function planoDoLote(procedimento: number, item: string | number, chave: string, quantidade: string): Promise<PlanoDoLote> {
+  // item_code: o código comercial; o servidor traduz para a chave interna.
+  const { data } = await httpClient.get(`${BASE}/plano-do-lote`, { params: { procedimento, item_code: String(item), chave, quantidade } });
   return data as PlanoDoLote;
 }
 
@@ -113,13 +114,13 @@ export async function salvarProcedimentoAmostragem(id: number | null, dto: Proce
   return data as ProcedimentoAmostragem;
 }
 
-export async function estadosAmostragem(item = 0): Promise<EstadoDoItem[]> {
-  const { data } = await httpClient.get(`${BASE}/estados`, { params: item ? { item } : undefined });
+export async function estadosAmostragem(item: string | number = ''): Promise<EstadoDoItem[]> {
+  const { data } = await httpClient.get(`${BASE}/estados`, { params: item ? { item_code: String(item) } : undefined });
   return (data ?? []) as EstadoDoItem[];
 }
 
-export async function eventosAmostragem(item = 0): Promise<EventoAmostragem[]> {
-  const { data } = await httpClient.get(`${BASE}/eventos`, { params: item ? { item } : undefined });
+export async function eventosAmostragem(item: string | number = ''): Promise<EventoAmostragem[]> {
+  const { data } = await httpClient.get(`${BASE}/eventos`, { params: item ? { item_code: String(item) } : undefined });
   return (data ?? []) as EventoAmostragem[];
 }
 

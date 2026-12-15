@@ -99,11 +99,11 @@ export async function usuariosDaEmpresa(): Promise<Usuario[]> {
   const { data } = await httpClient.get(`${BASE}/usuarios`);
   return ((data ?? []) as { user_id: string; nome: string }[]).map((u) => ({ user_id: u.user_id, nome: u.nome }));
 }
-export async function listarNCs(f: { abertas?: boolean; semCapa?: boolean; item?: number } = {}): Promise<NCResumo[]> {
+export async function listarNCs(f: { abertas?: boolean; semCapa?: boolean; item?: string | number } = {}): Promise<NCResumo[]> {
   const params: Record<string, string> = {};
   if (f.abertas) params.abertas = 'true';
   if (f.semCapa) params.sem_capa = 'true';
-  if (f.item) params.item = String(f.item);
+  if (f.item) params.item_code = String(f.item);
   const { data } = await httpClient.get('/api/quality/ncs', { params });
   return (data ?? []) as NCResumo[];
 }

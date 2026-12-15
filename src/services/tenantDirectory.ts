@@ -74,6 +74,13 @@ const FALLBACK_DIRECTORY: TenantDirectory = {
       group: 'tecnofer',
     },
     {
+      id: 'tecnofer-treino',
+      name: 'Tecnofer — Treino',
+      apiUrl: 'https://treino.api.venturerp.com',
+      emailDomains: [],
+      group: 'tecnofer',
+    },
+    {
       id: 'truckparts',
       name: 'Truckparts',
       apiUrl: 'https://truckparts.api.venturerp.com',

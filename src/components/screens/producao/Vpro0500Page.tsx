@@ -164,7 +164,13 @@ export function Vpro0500Page(): JSX.Element {
                   <div className="erp-field erp-c4"><label className="erp-label">Centro de trabalho</label><LookupField value={form.work_center_id} loader={loadWorkCenters} entityLabel="centro de trabalho" clearable onChange={(c) => setF("work_center_id", c ? Number(c) : undefined)} /></div>
                   <div className="erp-field erp-c4"><label className="erp-label erp-req">O que é feito</label><input className="erp-input" placeholder="Ex.: troca de óleo e lubrificação" value={form.description ?? ""} onChange={(e) => setF("description", e.target.value)} /></div>
                   <div className="erp-field erp-c3"><label className="erp-label">Frequência</label>
-                    <select className="erp-input" value={form.frequency} onChange={(e) => setF("frequency", e.target.value as MaintFrequency)}>{FREQUENCIES.map((f) => <option key={f} value={f}>{enumLabel(f)}</option>)}</select></div>
+                    <select className="erp-input" value={form.frequency} onChange={(e) => {
+                      // A frequência propõe o intervalo; "Personalizado" deixa o que foi digitado.
+                      const f = e.target.value as MaintFrequency;
+                      const dias: Partial<Record<MaintFrequency, number>> = { DAILY: 1, WEEKLY: 7, MONTHLY: 30 };
+                      setF("frequency", f);
+                      if (dias[f]) setF("frequency_days", dias[f]);
+                    }}>{FREQUENCIES.map((f) => <option key={f} value={f}>{enumLabel(f)}</option>)}</select></div>
                   <div className="erp-field erp-c2"><label className="erp-label">A cada (dias)</label><input className="erp-input num" type="number" min={1} value={form.frequency_days ?? ""} onChange={(e) => setF("frequency_days", e.target.value ? Number(e.target.value) : undefined)} /></div>
                   <div className="erp-field erp-c2"><label className="erp-label">Horas previstas</label><input className="erp-input num" type="number" step="0.1" min={0} value={form.estimated_hours} onChange={(e) => setF("estimated_hours", Number(e.target.value))} /></div>
                   <div className="erp-field erp-c5" style={{ justifyContent: "flex-end" }}><button className="erp-btn erp-btn-primary" onClick={() => void salvarPlano()} disabled={busy}>Criar plano</button></div>

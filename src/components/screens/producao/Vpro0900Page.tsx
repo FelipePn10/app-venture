@@ -15,7 +15,7 @@ import { ExportButton } from "@/components/ui/ExportButton";
 import { LookupField } from "@/components/ui/LookupField";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { pedirTexto } from "@/components/ui/dialogos";
-import { loadCostCentersById, loadCustomers, loadItems, loadMachinesById, loadProjects, loadWarehouses } from "@/services/lookups";
+import { loadCostCentersById, loadCustomers, loadEmployeesById, loadItems, loadMachinesById, loadProjects, loadWarehouses } from "@/services/lookups";
 import { type Aba, Abas, Aviso, Cabecalho, Progresso, Rodape, Selo, Vazio } from "../planejamento/planUi";
 import { data, duracao, normalizar, num, situacaoOF } from "../planejamento/planFormat";
 import { useAcao } from "../planejamento/planHooks";
@@ -24,7 +24,7 @@ import {
 } from "./of/OfTabs";
 import { OPERACAO, SITUACAO_FALTA } from "./of/operacao";
 import { IdentificacaoDaOF, LinhaDaOrigem, OrigemDialog } from "./of/OfIdentificacao";
-import { ExecucaoTab } from "./of/ExecucaoTab";
+import { ExecucaoTab, type EtapaForm } from "./of/ExecucaoTab";
 import { MateriaisOFTab } from "./of/MateriaisOFTab";
 import { DocumentosOFTab } from "./of/DocumentosOFTab";
 import { cienciaPendente, listarDocumentosDaOF, revisaoNova, type DocumentoDaOF } from "@/services/ofDocumentosService";
@@ -99,7 +99,7 @@ export function Vpro0900Page(): JSX.Element {
     if (!gestor) { setSerieDaOF(undefined); return; }
     obterPerfil(String(item)).then((p) => setSerieDaOF({ controla: p.controla_serie, mascara: Boolean(p.mascara_serie_id) })).catch(() => setSerieDaOF(undefined));
   }, [of?.item_code, gestor]);
-  const [etapa, setEtapa] = useState({ horas: "", pecas: "", motivo: "" });
+  const [etapa, setEtapa] = useState<EtapaForm>({ horas: "", pecas: "", motivo: "" });
   const [matForm, setMatForm] = useState<MaterialForm>(MATERIAL_VAZIO);
   const [token, setToken] = useState<ProductionScanToken | null>(null);
   // Código de barras por etapa: aparece na própria etapa e sai na etiqueta.
@@ -241,9 +241,12 @@ export function Vpro0900Page(): JSX.Element {
 
   const apontar = () => { const id = of?.id; if (!id) return; void run(async () => {
     if (!app.produced_qty && !app.scrapped_qty) { setFeedback({ type: "error", message: "Informe a quantidade boa e/ou o refugo." }); return; }
-    if (!app.employee_id) { setFeedback({ type: "error", message: "Informe o operador que produziu." }); return; }
-    await appointProduction({ ...app, production_order_id: id });
-    await recarregar(); setFeedback({ type: "success", message: "Apontamento registrado: os materiais com baixa automática saíram do estoque e o custo da ordem foi atualizado." });
+    if (!app.employee_id && !app.badge?.trim()) { setFeedback({ type: "error", message: "Informe o operador que produziu (ou o crachá)." }); return; }
+    if (app.crew?.some((c) => !c.employee_id)) { setFeedback({ type: "error", message: "Escolha o funcionário de cada ajudante ou tire a linha." }); return; }
+    const gravado = await appointProduction({ ...app, production_order_id: id });
+    setApp((x) => ({ ...x, pin: "", crew: [] }));
+    const avisos = gravado.warnings?.length ? ` Atenção: ${gravado.warnings.join("; ")}.` : "";
+    await recarregar(); setFeedback({ type: avisos ? "error" : "success", message: `Apontamento registrado: os materiais com baixa automática saíram do estoque e o custo da ordem foi atualizado.${avisos}` });
   }); };
   const consumir = () => { const id = of?.id; if (!id) return; void run(async () => {
     if (!cons.item_code || !cons.consumed_qty) { setFeedback({ type: "error", message: "Escolha o insumo e a quantidade." }); return; }
@@ -294,17 +297,18 @@ export function Vpro0900Page(): JSX.Element {
       return;
     }
     const enviado = etapa;
-    const r = await advanceOperation(opId, status, horas, etapa.motivo.trim(), pecas);
+    const r = await advanceOperation(opId, status, horas, etapa.motivo.trim(), pecas, { employee_id: etapa.operador, pin: etapa.pin });
     // Limpa só o que foi enviado: o operador pode ter digitado o próximo motivo
     // enquanto esta etapa salvava, e esse texto não pode sumir.
     setEtapa((s) => ({
       horas: s.horas === enviado.horas ? "" : s.horas,
       pecas: s.pecas === enviado.pecas ? "" : s.pecas,
       motivo: s.motivo === enviado.motivo ? "" : s.motivo,
+      operador: s.operador, pin: "",
     }));
     await recarregar();
     // Ferramenta no limite não é notícia boa: sai como aviso, não como sucesso.
-    const alertas = Array.isArray(r.tool_alerts) ? r.tool_alerts.join(" · ") : "";
+    const alertas = [...(Array.isArray(r.tool_alerts) ? r.tool_alerts : []), ...(Array.isArray(r.qualification_alerts) ? r.qualification_alerts : [])].join(" · ");
     const gravado = [
       Number(r.recorded_hours) > 0 ? `${duracao(Number(r.recorded_hours) * 60)}${r.hours_from_clock ? " pelo cronômetro" : ""}` : "",
       Number(r.recorded_qty) > 0 ? `${num(Number(r.recorded_qty))} peça(s)${r.qty_proposed ? " (quantidade da ordem)" : ""}` : "",
@@ -551,6 +555,9 @@ export function Vpro0900Page(): JSX.Element {
                   <LookupField value={nova.warehouse_id || undefined} loader={loadWarehouses} entityLabel="almoxarifado" clearable onChange={(c) => setNova((p) => ({ ...p, warehouse_id: c ? Number(c) : null }))} /></div>
                 <div className="erp-field erp-c6"><label className="erp-label">Centro de custo</label>
                   <LookupField value={nova.cost_center_id || undefined} loader={loadCostCentersById} entityLabel="centro de custo" clearable onChange={(c) => setNova((p) => ({ ...p, cost_center_id: c ? Number(c) : null }))} /></div>
+                <div className="erp-field erp-c6"><label className="erp-label">Responsável (PCP)</label>
+                  <LookupField value={nova.employee_id || undefined} loader={loadEmployeesById} entityLabel="funcionário" clearable placeholder="O planejador do item" onChange={(c) => setNova((p) => ({ ...p, employee_id: c ? Number(c) : null }))} />
+                  <span className="erp-hint">Em branco, fica o planejador do item. No desligamento, a OF aberta aparece para passar a outro.</span></div>
                 <div className="erp-field erp-c6"><label className="erp-label" htmlFor="nova-prio">Prioridade</label>
                   <select id="nova-prio" className="erp-input" value={nova.priority ?? "NORMAL"} onChange={(e) => setNova((p) => ({ ...p, priority: e.target.value }))}>
                     <option value="LOW">Baixa</option><option value="NORMAL">Normal</option><option value="HIGH">Alta</option><option value="URGENTE">Urgente</option>

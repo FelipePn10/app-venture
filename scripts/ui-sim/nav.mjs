@@ -37,3 +37,9 @@ export async function entrar(page) {
     await page.waitForLoadState('networkidle');
   }
 }
+
+// Com REVISAO_DIR, guarda o arquivo baixado para revisão do layout.
+export async function guardar(download, nome) {
+  const dir = process.env.REVISAO_DIR;
+  if (dir && download) await download.saveAs(join(dir, nome ?? download.suggestedFilename()));
+}

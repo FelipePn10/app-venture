@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
+import { confirmar } from "@/components/ui/dialogos";
 import {
   type Calibracao, type CalibracaoDTO, type Impacto, type Instrumento, type InstrumentoDTO,
   baixarInstrumento, impactoDoInstrumento, listarInstrumentos, obterInstrumento, registrarCalibracao, salvarInstrumento,
 } from "@/services/metrologiaService";
 import { errMessage } from "@/services/fiscalShared";
 import { ExportButton } from "@/components/ui/ExportButton";
+import { dataPuraBR, diasAte, hojeLocal } from "@/utils/dataLocal";
 
 type FeedbackState = { type: "success" | "error" | "info"; message: string } | null;
-const dataBR = (s?: string) => (s ? new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString("pt-BR") : "—");
-const hojeISO = () => new Date().toISOString().slice(0, 10);
+const dataBR = dataPuraBR;
+const hojeISO = hojeLocal;
 const num = (s: string) => { const t = s.trim(); return t === "" ? undefined : t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t; };
 const situacao = (i: Instrumento): [string, string] => {
   if (i.status === "BAIXADO") return ["Baixado", "erp-badge-gray"];
   if (i.status === "BLOQUEADO") return ["Bloqueado", "erp-badge-red"];
   if (!i.proxima_calibracao) return ["Sem calibração", "erp-badge-red"];
-  const dias = Math.floor((new Date(`${i.proxima_calibracao.slice(0, 10)}T12:00:00`).getTime() - Date.now()) / 86400000);
+  // Válido até o fim do dia da próxima calibração (antes vencia ao meio-dia).
+  const dias = diasAte(i.proxima_calibracao);
   if (dias < 0) return ["Vencido", "erp-badge-red"];
-  if (dias <= 30) return [`Vence em ${dias + 1} dia(s)`, "erp-badge-amber"];
+  if (dias === 0) return ["Vence hoje", "erp-badge-amber"];
+  if (dias <= 30) return [`Vence em ${dias} dia(s)`, "erp-badge-amber"];
   return ["Em dia", "erp-badge-green"];
 };
 const VAZIO: InstrumentoDTO & { id: number | null } = { id: null, codigo: "", descricao: "", grupo: "", frequencia_dias: 180 };
@@ -92,6 +96,7 @@ export function Vins0600Page(): JSX.Element {
 
   async function baixar() {
     if (!aberto) return;
+    if (!(await confirmar({ titulo: "Baixar instrumento", mensagem: `Baixar o instrumento ${aberto.codigo}? Baixado, ele não volta a ser usado.`, rotulo: "Baixar", tom: "perigo" }))) return;
     setBusy(true); setFeedback(null);
     try {
       await baixarInstrumento(aberto.id, motivoBaixa);

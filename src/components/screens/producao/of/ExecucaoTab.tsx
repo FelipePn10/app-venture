@@ -13,7 +13,7 @@ import { type MaterialDaOF, etapaAtual, materiaisDaEtapa } from "./materiais";
 import { type EntregaForm, type LeituraForm, type SerieDaOF } from "./OfTabs";
 import { itemDaOF } from "./identificacao";
 
-export type EtapaForm = { horas: string; pecas: string; motivo: string };
+export type EtapaForm = { horas: string; pecas: string; motivo: string; operador?: number; pin?: string };
 
 /**
  * Execução da OF — o que o chão de fábrica faz, na ordem do roteiro. Cada
@@ -122,6 +122,10 @@ export function ExecucaoTab(p: {
                           <input id="et-horas" className="erp-input num" type="number" min={0} step="0.01" placeholder="cronômetro" value={p.etapa.horas} onChange={(e) => p.setEtapa((s) => ({ ...s, horas: e.target.value }))} /></div>
                         <div className="erp-field"><label className="erp-label" htmlFor="et-pecas">Peças feitas na etapa</label>
                           <input id="et-pecas" className="erp-input num" type="number" min={0} step="1" placeholder={num(of.planned_qty)} value={p.etapa.pecas} onChange={(e) => p.setEtapa((s) => ({ ...s, pecas: e.target.value }))} /></div>
+                        <div className="erp-field" style={{ minWidth: 220 }}><label className="erp-label">Quem executou</label>
+                          <LookupField value={p.etapa.operador} loader={loadEmployees} entityLabel="funcionário" clearable placeholder="você (login)" onChange={(c) => p.setEtapa((s) => ({ ...s, operador: c ? Number(c) : undefined }))} /></div>
+                        {p.etapa.operador && <div className="erp-field" style={{ width: 90 }}><label className="erp-label" htmlFor="et-pin">PIN</label>
+                          <input id="et-pin" className="erp-input" type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={p.etapa.pin ?? ""} onChange={(e) => p.setEtapa((s) => ({ ...s, pin: e.target.value.replace(/\D/g, "") }))} /></div>}
                         <div className="erp-field vpl-grow"><label className="erp-label" htmlFor="et-motivo">Motivo (pausa ou interrupção)</label>
                           <input id="et-motivo" className="erp-input" value={p.etapa.motivo} onChange={(e) => p.setEtapa((s) => ({ ...s, motivo: e.target.value }))} /></div>
                         <span className="erp-hint" style={{ alignSelf: "flex-end", maxWidth: 420 }}>Não precisa digitar: as <strong>horas</strong> vêm do cronômetro (de Iniciar até Pausar ou Concluir, sem as pausas) e as <strong>peças</strong> são as da ordem. Digite só para corrigir.</span>
@@ -159,7 +163,14 @@ export function ExecucaoTab(p: {
         <div className="erp-field erp-c3"><label className="erp-label" htmlFor="ap-ref">Refugo</label>
           <input id="ap-ref" className="erp-input num" type="number" min={0} value={p.app.scrapped_qty || ""} onChange={(e) => p.setApp((x) => ({ ...x, scrapped_qty: Number(e.target.value) }))} /></div>
         <div className="erp-field erp-c3"><label className="erp-label erp-req">Operador</label>
-          <LookupField value={p.app.employee_id || undefined} loader={loadEmployees} entityLabel="funcionário" clearable onChange={(c) => p.setApp((x) => ({ ...x, employee_id: c ? Number(c) : undefined }))} /></div>
+          <LookupField value={p.app.employee_id || undefined} loader={loadEmployees} entityLabel="funcionário" clearable onChange={(c) => p.setApp((x) => ({ ...x, employee_id: c ? Number(c) : undefined, badge: c ? undefined : x.badge, operation_id: ultima?.id }))} /></div>
+        <div className="erp-field erp-c2"><label className="erp-label" htmlFor="ap-cracha">ou crachá</label>
+          <input id="ap-cracha" className="erp-input" value={p.app.badge ?? ""} disabled={!!p.app.employee_id} onChange={(e) => p.setApp((x) => ({ ...x, badge: e.target.value, operation_id: ultima?.id }))} /></div>
+        <div className="erp-field erp-c2"><label className="erp-label" htmlFor="ap-pin">PIN</label>
+          <input id="ap-pin" className="erp-input" type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={p.app.pin ?? ""} onChange={(e) => p.setApp((x) => ({ ...x, pin: e.target.value.replace(/\D/g, "") }))} />
+          <span className="erp-hint">Quando a empresa exige; não precisa para você mesmo.</span></div>
+        <div className="erp-field erp-c2"><label className="erp-label" htmlFor="ap-horas">Horas</label>
+          <input id="ap-horas" className="erp-input num" type="number" min={0} step="0.25" value={p.app.hours ?? ""} onChange={(e) => p.setApp((x) => ({ ...x, hours: e.target.value === "" ? undefined : Number(e.target.value) }))} /></div>
         <div className="erp-field erp-c3"><label className="erp-label">Máquina</label>
           <LookupField value={p.app.machine_id || undefined} loader={loadMachinesById} entityLabel="máquina" clearable onChange={(c) => p.setApp((x) => ({ ...x, machine_id: c ? Number(c) : undefined }))} /></div>
         {(p.app.scrapped_qty ?? 0) > 0 && <div className="erp-field erp-c6"><label className="erp-label" htmlFor="ap-motivo">Motivo do refugo</label>
@@ -167,7 +178,21 @@ export function ExecucaoTab(p: {
         <div className="erp-field erp-c3"><label className="erp-label" htmlFor="ap-data">Data</label>
           <input id="ap-data" className="erp-input" type="date" value={p.app.appointment_date ?? ""} onChange={(e) => p.setApp((x) => ({ ...x, appointment_date: e.target.value }))} />
           <span className="erp-hint">Vazio = hoje.</span></div>
+        {(p.app.crew ?? []).map((c, i) => {
+          const muda = (v: Partial<NonNullable<AppointmentDTO["crew"]>[number]>) => p.setApp((x) => ({ ...x, crew: (x.crew ?? []).map((y, j) => (j === i ? { ...y, ...v } : y)) }));
+          return (<Fragment key={i}>
+            <div className="erp-field erp-c4"><label className="erp-label">Ajudante {i + 1}</label>
+              <LookupField value={c.employee_id || undefined} loader={loadEmployees} entityLabel="funcionário" onChange={(v) => muda({ employee_id: v ? Number(v) : undefined })} /></div>
+            <div className="erp-field erp-c2"><label className="erp-label" htmlFor={`aj-horas-${i}`}>Horas</label>
+              <input id={`aj-horas-${i}`} className="erp-input num" type="number" min={0} step="0.25" value={c.hours ?? ""} onChange={(e) => muda({ hours: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
+            <div className="erp-field erp-c2"><label className="erp-label" htmlFor={`aj-pin-${i}`}>PIN</label>
+              <input id={`aj-pin-${i}`} className="erp-input" type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={c.pin ?? ""} onChange={(e) => muda({ pin: e.target.value.replace(/\D/g, "") })} /></div>
+            <div className="erp-field erp-c2" style={{ alignSelf: "end" }}><button className="erp-btn erp-btn-sm erp-btn-ghost" onClick={() => p.setApp((x) => ({ ...x, crew: (x.crew ?? []).filter((_, j) => j !== i) }))}>Tirar</button></div>
+            <div className="erp-c2" />
+          </Fragment>);
+        })}
         <div className="erp-field erp-c12" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <button className="erp-btn erp-btn-ghost" onClick={() => p.setApp((x) => ({ ...x, crew: [...(x.crew ?? []), {}] }))} disabled={busy}>+ Ajudante</button>
           <button className="erp-btn erp-btn-primary" onClick={p.onApontar} disabled={busy || !emProducao}>Registrar apontamento</button>
           <span className="erp-hint">O material de <strong>baixa automática</strong> sai do estoque na proporção das peças boas e o custo da ordem é atualizado. Pode apontar em partes (por turno).</span>
         </div>
@@ -186,7 +211,9 @@ export function ExecucaoTab(p: {
               <td>{a.id}</td><td>{data(a.appointment_date)}</td><td className="num">{num(a.produced_qty)}</td><td className="num">{num(a.scrapped_qty ?? 0)}</td>
               <td>{a.scrap_reason || "—"}</td>
               <td>{a.machine_id ? <EntityName code={a.machine_id} loader={loadMachinesById} prefix="Máquina" showCode={false} /> : "—"}</td>
-              <td>{a.employee_id ? <EntityName code={a.employee_id} loader={loadEmployeesById} prefix="Funcionário" showCode={false} /> : "—"}</td>
+              <td>{a.workers?.length
+                ? a.workers.map((w) => <div key={w.employee_id} title={w.qualification_missing ? `Sem habilitação: ${w.qualification_missing}` : undefined}>{w.name} · {num(Number(w.hours))} h{w.qualification_missing ? " ⚠" : ""}</div>)
+                : a.employee_id ? <EntityName code={a.employee_id} loader={loadEmployeesById} prefix="Funcionário" showCode={false} /> : "—"}</td>
             </tr>
           ))}</tbody>
         </table>

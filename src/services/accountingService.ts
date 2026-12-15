@@ -233,6 +233,10 @@ export interface ParametrosContabilizacao {
   custos_absorvidos_account_id?: number;
   provisao_obsoletos_account_id?: number;
   despesa_provisao_account_id?: number;
+  despesa_ferias_account_id?: number;
+  provisao_ferias_account_id?: number;
+  despesa_13_account_id?: number;
+  provisao_13_account_id?: number;
   banco_padrao_account_id?: number;
   juros_pagos_account_id?: number;
   descontos_obtidos_account_id?: number;
@@ -307,9 +311,13 @@ export const CAMPOS_CONTA_PARAMETRO: Array<{ campo: keyof ParametrosContabilizac
   { campo: 'custos_absorvidos_account_id', rotulo: 'Mão de obra e indiretos absorvidos', grupo: 'Fechamento de estoque' },
   { campo: 'provisao_obsoletos_account_id', rotulo: 'Provisão para obsolescência de estoque', grupo: 'Fechamento de estoque' },
   { campo: 'despesa_provisao_account_id', rotulo: 'Despesa com provisão de obsoletos', grupo: 'Fechamento de estoque' },
+  { campo: 'despesa_ferias_account_id', rotulo: 'Despesa com férias e encargos', grupo: 'Folha: férias e 13º' },
+  { campo: 'provisao_ferias_account_id', rotulo: 'Provisão de férias (passivo)', grupo: 'Folha: férias e 13º' },
+  { campo: 'despesa_13_account_id', rotulo: 'Despesa com 13º salário e encargos', grupo: 'Folha: férias e 13º' },
+  { campo: 'provisao_13_account_id', rotulo: 'Provisão de 13º salário (passivo)', grupo: 'Folha: férias e 13º' },
 ];
 
-export const GRUPOS_CONTA_PARAMETRO = ['Obrigatórias', 'Impostos a recuperar', 'Retenções a recolher', 'Pagamentos e recebimentos', 'NF-e de saída', 'Fechamento de estoque'];
+export const GRUPOS_CONTA_PARAMETRO = ['Obrigatórias', 'Impostos a recuperar', 'Retenções a recolher', 'Pagamentos e recebimentos', 'NF-e de saída', 'Fechamento de estoque', 'Folha: férias e 13º'];
 
 function parseParametros(raw: unknown): ParametrosContabilizacao | null {
   if (raw == null) return null;
@@ -362,6 +370,10 @@ function parseParametros(raw: unknown): ParametrosContabilizacao | null {
     custos_absorvidos_account_id: opt('custos_absorvidos_account_id'),
     provisao_obsoletos_account_id: opt('provisao_obsoletos_account_id'),
     despesa_provisao_account_id: opt('despesa_provisao_account_id'),
+    despesa_ferias_account_id: opt('despesa_ferias_account_id'),
+    provisao_ferias_account_id: opt('provisao_ferias_account_id'),
+    despesa_13_account_id: opt('despesa_13_account_id'),
+    provisao_13_account_id: opt('provisao_13_account_id'),
   };
 }
 

@@ -33,19 +33,19 @@ export async function createEnterprise(dto: EnterpriseDTO): Promise<Record<strin
   return unwrapObject(data);
 }
 
-/** Identificação da empresa em que se está (404 enquanto não houver). */
-export async function getIdentificacao(): Promise<EnterpriseDTO | null> {
+/** Identificação da empresa em que se está (404 enquanto não houver). `regime_travado`: já há movimento, o regime não muda mais. */
+export async function getIdentificacao(): Promise<{ dados: EnterpriseDTO; regime_travado: boolean } | null> {
   try {
     const { data } = await httpClient.get(`${BASE}/identificacao`);
     const o = unwrapObject(data) as Record<string, unknown>;
     const str = (k: string) => (o[k] == null ? '' : String(o[k]));
-    return {
+    return { regime_travado: o.regime_travado === true, dados: {
       cnpj: str('cnpj'), razao_social: str('razao_social'), nome_fantasia: str('nome_fantasia'), inscricao_estadual: str('inscricao_estadual'),
       inscricao_municipal: str('inscricao_municipal'),
       regime_tributario: str('regime_tributario') || '3', uf: str('uf'), municipio: str('municipio'), codigo_municipio: str('codigo_municipio'),
       cep: str('cep'), logradouro: str('logradouro'), numero: str('numero'), complemento: str('complemento'), bairro: str('bairro'),
       telefone: str('telefone'), email: str('email'),
-    };
+    } };
   } catch (e) {
     if ((e as { response?: { status?: number } })?.response?.status === 404) return null;
     throw e;

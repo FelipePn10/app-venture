@@ -1,5 +1,6 @@
 import { HistoricoComprasPanel } from "./pedido/HistoricoComprasPanel";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getMyEmployee } from "@/services/employeeService";
 import { confirmar } from "@/components/ui/dialogos";
 import {
   type PurchaseOrderDTO, type PurchaseOrderItemDTO,
@@ -12,7 +13,7 @@ import { ExportButton } from "@/components/ui/ExportButton";
 import { LookupField } from "@/components/ui/LookupField";
 import { enumLabel } from "@/utils/enumLabels";
 import {
-  loadItems, loadSuppliers, loadWarehouses, loadShippingCarriers,
+  loadItems, loadSuppliers, loadWarehouses, loadShippingCarriers, loadBuyers,
   loadPaymentConditions, loadCostCenters, loadItemClassifications,
   loadInvoiceTypes, loadEmployees, loadSalesOrders,
   loadPurchaseRequisitions, loadPurchaseQuotations, loadSupplierContracts,
@@ -160,7 +161,17 @@ export function Vpdc0200Page(): JSX.Element {
   }), [executar, filtro]);
   useEffect(() => { carregarLista(); }, [carregarLista]);
 
+  // Pedido novo nasce com o comprador do login, quando a pessoa tem a função Comprador.
+  const meuFuncionario = useRef<ReturnType<typeof getMyEmployee> | null>(null); // pergunta uma vez por tela
+  const compradorDoLogin = useCallback(() => {
+    (meuFuncionario.current ??= getMyEmployee()).then((me) => {
+      if (me && (me.roles ?? []).some((r) => r.role === "COMPRADOR" && r.active !== false)) setCapa((c) => (c.code || c.buyer_employee_code ? c : { ...c, buyer_employee_code: me.code }));
+    }).catch(() => undefined);
+  }, []);
+  useEffect(() => { compradorDoLogin(); }, [compradorDoLogin]);
+
   function novo() {
+    compradorDoLogin();
     setCapa({ ...CAPA_INICIAL });
     setItens([]);
     setItemForm({ ...ITEM_INICIAL });
@@ -522,6 +533,11 @@ export function Vpdc0200Page(): JSX.Element {
                       <label className="erp-label">Entrega prevista</label>
                       <input className="erp-input" type="date" value={capa.delivery_date ?? ""}
                         onChange={(e) => setC("delivery_date", e.target.value || undefined)} />
+                    </div>
+                    <div className="erp-field erp-c3">
+                      <label className="erp-label">Comprador</label>
+                      <LookupField value={capa.buyer_employee_code} onChange={(c) => setC("buyer_employee_code", c ? Number(c) : undefined)}
+                        loader={loadBuyers} entityLabel="comprador" placeholder="Funcionário com a função Comprador" clearable />
                     </div>
                     <div className="erp-field erp-c2">
                       <label className="erp-label">Moeda</label>

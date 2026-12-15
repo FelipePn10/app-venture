@@ -1,28 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   type AcaoAcesso, type ModuloAcesso, type PerfilAcesso, type UsuarioAcesso, ROTULO_ACAO,
-  atualizarPerfil, catalogoAcesso, criarPerfil, definirPerfisDoUsuario, excluirPerfil, listarPerfis, listarUsuariosAcesso,
+  atualizarPerfil, catalogoAcesso, criarPerfil, excluirPerfil, listarPerfis, listarUsuariosAcesso,
 } from "@/services/acessoService";
+import { type CompanyUser, listCompanyUsers } from "@/services/employeeService";
+import { AcessoDaPessoaPanel } from "./AcessoDaPessoaPanel";
 import { errMessage } from "@/services/fiscalShared";
 import { ExportButton } from "@/components/ui/ExportButton";
 import { useAuthStore } from "@/store/authStore";
 
 type FeedbackState = { type: "success" | "error" | "info"; message: string } | null;
-type Aba = "perfis" | "usuarios";
+type Aba = "pessoas" | "perfis";
 const ACOES: AcaoAcesso[] = ["LER", "INCLUIR_ALTERAR", "EXCLUIR", "APROVAR", "AUTORIZAR", "EXECUTAR"];
 const chave = (modulo: string, acao: string) => `${modulo}:${acao}`;
 const FORM_VAZIO = { id: 0, nome: "", descricao: "", ativo: true, marcadas: new Set<string>() };
 
 export function Vadm0200Page(): JSX.Element {
   const isAdmin = useAuthStore((state) => state.user?.role?.toUpperCase() === "ADMIN");
-  const [aba, setAba] = useState<Aba>("perfis");
+  const [aba, setAba] = useState<Aba>("pessoas");
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [busy, setBusy] = useState(false);
   const [catalogo, setCatalogo] = useState<ModuloAcesso[]>([]);
   const [perfis, setPerfis] = useState<PerfilAcesso[]>([]);
   const [usuarios, setUsuarios] = useState<UsuarioAcesso[]>([]);
   const [form, setForm] = useState(FORM_VAZIO);
-  const [vinculos, setVinculos] = useState<Record<string, number[]>>({});
+  const [ligados, setLigados] = useState<CompanyUser[]>([]);
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [busca, setBusca] = useState("");
 
   const recarregar = useCallback(async () => {
     if (!isAdmin) return;
@@ -30,7 +34,7 @@ export function Vadm0200Page(): JSX.Element {
     try {
       const [c, p, u] = await Promise.all([catalogoAcesso(), listarPerfis(), listarUsuariosAcesso()]);
       setCatalogo(c); setPerfis(p); setUsuarios(u);
-      setVinculos(Object.fromEntries(u.map((x) => [x.user_id, x.perfis])));
+      listCompanyUsers().then(setLigados).catch(() => setLigados([]));
     } catch (e) {
       setFeedback({ type: "error", message: errMessage(e, "Falha ao carregar os perfis de acesso.") });
     } finally { setBusy(false); }
@@ -91,36 +95,30 @@ export function Vadm0200Page(): JSX.Element {
     } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
   }
 
-  async function gravarVinculo(u: UsuarioAcesso) {
-    setBusy(true); setFeedback(null);
-    try {
-      await definirPerfisDoUsuario(u.user_id, vinculos[u.user_id] ?? []);
-      setFeedback({ type: "success", message: (vinculos[u.user_id] ?? []).length === 0
-        ? `${u.nome || u.email} ficou sem perfil: volta a valer só o papel (${u.papel}).`
-        : `Perfis de ${u.nome || u.email} gravados.` });
-      await recarregar();
-    } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
-  }
-
-  const alternarVinculo = (userId: string, perfilId: number) => setVinculos((v) => {
-    const atual = new Set(v[userId] ?? []);
-    if (atual.has(perfilId)) atual.delete(perfilId); else atual.add(perfilId);
-    return { ...v, [userId]: [...atual].sort((a, b) => a - b) };
-  });
-  const mudou = (u: UsuarioAcesso) => (vinculos[u.user_id] ?? []).join(",") !== u.perfis.join(",");
+  const funcionarioDe = (u: UsuarioAcesso) => { const c = ligados.find((x) => x.user_id === u.user_id); return c?.employee_code ? `${c.employee_code} · ${c.employee_name ?? ""}` : undefined; };
+  const pessoas = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    return usuarios.filter((u) => !q || `${u.nome} ${u.email}`.toLowerCase().includes(q));
+  }, [usuarios, busca]);
+  const atual = usuarios.find((u) => u.user_id === escolhido);
+  const resumoDe = (u: UsuarioAcesso) => {
+    if (u.papel.toUpperCase() === "ADMIN") return <span className="erp-badge ok">Acesso total</span>;
+    if (u.perfis.length + u.diretas + u.telas === 0) return <small style={{ opacity: 0.7 }}>Só o papel (todos os módulos)</small>;
+    return <small>{[u.perfis.length && `${u.perfis.length} perfil(is)`, u.diretas && `${u.diretas} permissão(ões) própria(s)`, u.telas && `${u.telas} tela(s) escolhida(s)`].filter(Boolean).join(" · ")}</small>;
+  };
 
   return (
     <div className="erp-screen">
       <header className="erp-titlebar">
         <div className="erp-brand"><div className="erp-brand-logo">V</div></div>
-        <nav className="erp-crumbs"><span className="erp-crumb-mut">Cadastros</span><span className="erp-crumb-sep">›</span><span className="erp-crumb-cur">Perfis de Acesso</span><span className="erp-crumb-code">VADM0200</span></nav>
+        <nav className="erp-crumbs"><span className="erp-crumb-mut">Cadastros</span><span className="erp-crumb-sep">›</span><span className="erp-crumb-cur">Acesso de Usuários</span><span className="erp-crumb-code">VADM0200</span></nav>
         <div className="erp-titlebar-spacer" />
       </header>
 
       <div className="erp-toolbar">
         <div className="erp-tgroup">
           <span className="erp-tgroup-label">Cadastro</span>
-          <button className="erp-btn erp-btn-new" onClick={() => { setForm(FORM_VAZIO); setAba("perfis"); }} disabled={busy || !isAdmin}>+ Novo Perfil</button>
+          <button className="erp-btn erp-btn-new" onClick={() => { setForm(FORM_VAZIO); setAba("perfis"); }} disabled={busy || !isAdmin}>+ Novo perfil (modelo)</button>
           <button className="erp-btn" onClick={() => void recarregar()} disabled={busy || !isAdmin}>Atualizar</button>
         </div>
         <div className="erp-tgroup">
@@ -132,12 +130,12 @@ export function Vadm0200Page(): JSX.Element {
       <div className="erp-content">
         <section className="erp-detail-panel">
           <div className="erp-tabs">
-            <button className={`erp-tab ${aba === "perfis" ? "active" : ""}`} onClick={() => setAba("perfis")}>Perfis</button>
-            <button className={`erp-tab ${aba === "usuarios" ? "active" : ""}`} onClick={() => setAba("usuarios")}>Usuários</button>
+            <button className={`erp-tab ${aba === "pessoas" ? "active" : ""}`} onClick={() => setAba("pessoas")}>Pessoas</button>
+            <button className={`erp-tab ${aba === "perfis" ? "active" : ""}`} onClick={() => setAba("perfis")}>Perfis (modelos)</button>
           </div>
           <div className="erp-detail-body">
             {feedback && <div className={`erp-feedback ${feedback.type}`}>{feedback.message}</div>}
-            {!isAdmin && <div className="erp-feedback info">Somente o administrador da empresa mantém os perfis de acesso.</div>}
+            {!isAdmin && <div className="erp-feedback info">Somente o administrador da empresa define o acesso dos usuários.</div>}
 
             {isAdmin && aba === "perfis" && (<>
               <div className="erp-fieldset"><div className="erp-fieldset-head">Como funciona</div><div className="erp-fieldset-body"><div className="erp-field erp-c12">
@@ -205,31 +203,31 @@ export function Vadm0200Page(): JSX.Element {
               </div></div></div>
             </>)}
 
-            {isAdmin && aba === "usuarios" && (
-              <div className="erp-fieldset"><div className="erp-fieldset-head">Usuários da empresa — <span style={{ fontWeight: 400, opacity: 0.65 }}>{usuarios.length}</span></div><div className="erp-fieldset-body"><div className="erp-field erp-c12">
-                <table className="erp-grid">
-                  <thead><tr><th>Usuário</th><th>Papel</th><th>Perfis</th><th style={{ width: 110 }}>Ações</th></tr></thead>
+            {isAdmin && aba === "pessoas" && (<>
+              <div className="erp-fieldset"><div className="erp-fieldset-head">Quem acessa o sistema — <span style={{ fontWeight: 400, opacity: 0.65 }}>{usuarios.length}</span></div><div className="erp-fieldset-body"><div className="erp-field erp-c12">
+                <span className="erp-hint">Escolha a pessoa e marque os módulos (libera todas as telas do módulo) ou só algumas telas. Perfis são modelos prontos para não repetir a marcação em cada pessoa. Administrador tem acesso total.</span>
+                <input className="erp-input" style={{ maxWidth: 320, margin: "6px 0" }} placeholder="Buscar por nome ou e-mail" aria-label="Buscar usuário" value={busca} onChange={(e) => setBusca(e.target.value)} />
+                <table className="erp-grid" aria-label="Usuários da empresa">
+                  <thead><tr><th>Pessoa</th><th>Funcionário</th><th>Papel</th><th>Acesso</th></tr></thead>
                   <tbody>
-                    {usuarios.map((u) => (
-                      <tr key={u.user_id}>
-                        <td style={{ fontWeight: 600 }}>{u.nome || u.email}<br /><small style={{ opacity: 0.7 }}>{u.email}</small></td>
-                        <td>{u.papel}{u.papel === "ADMIN" && <><br /><small style={{ opacity: 0.7 }}>não é restringido</small></>}</td>
-                        <td>
-                          {perfis.length === 0 && <small>Cadastre um perfil na aba Perfis.</small>}
-                          {perfis.map((p) => (
-                            <label key={p.id} style={{ marginRight: 14, whiteSpace: "nowrap", opacity: p.ativo ? 1 : 0.55 }}>
-                              <input type="checkbox" checked={(vinculos[u.user_id] ?? []).includes(p.id)} onChange={() => alternarVinculo(u.user_id, p.id)} /> {p.nome}
-                            </label>
-                          ))}
-                          {(vinculos[u.user_id] ?? []).length === 0 && perfis.length > 0 && <><br /><small style={{ opacity: 0.7 }}>Sem perfil: vale só o papel.</small></>}
-                        </td>
-                        <td><button className="erp-btn erp-btn-sm erp-btn-primary" onClick={() => void gravarVinculo(u)} disabled={busy || !mudou(u)}>Gravar</button></td>
-                      </tr>
-                    ))}
+                    {pessoas.length === 0 && <tr><td colSpan={4} className="erp-grid-empty">Ninguém encontrado.</td></tr>}
+                    {pessoas.map((u) => {
+                      const f = funcionarioDe(u);
+                      return (
+                        <tr key={u.user_id} onClick={() => setEscolhido(u.user_id)} className={escolhido === u.user_id ? "selected" : undefined} style={{ cursor: "pointer" }}>
+                          <td style={{ fontWeight: 600 }}>{u.nome || u.email}<br /><small style={{ opacity: 0.7, fontWeight: 400 }}>{u.email}</small>{!u.ativo && <span className="erp-badge erp-badge-gray" style={{ marginLeft: 6 }}>Inativo</span>}</td>
+                          <td>{f ?? <span className="erp-badge erp-badge-amber" title="Ligue o login ao funcionário em Cadastros › Funcionários, aba Acesso e funções">Sem funcionário</span>}</td>
+                          <td>{u.papel === "ADMIN" ? "Administrador" : u.papel === "USER" ? "Usuário" : u.papel === "OPERATOR" ? "Operador" : u.papel === "VIEWER" ? "Consulta" : u.papel}</td>
+                          <td>{resumoDe(u)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div></div></div>
-            )}
+              {atual && <AcessoDaPessoaPanel key={atual.user_id} usuario={atual} funcionario={funcionarioDe(atual)} catalogo={catalogo} perfis={perfis}
+                onGravou={(msg) => { setFeedback({ type: "success", message: msg }); void recarregar(); }} />}
+            </>)}
           </div>
         </section>
       </div>
@@ -237,7 +235,8 @@ export function Vadm0200Page(): JSX.Element {
       <footer className="erp-statusbar">
         <div style={{ display: "contents" }}>
           <div className="erp-status-item">Perfis: <strong>{perfis.length}</strong></div>
-          <div className="erp-status-item">Usuários com perfil: <strong>{usuarios.filter((u) => u.perfis.length > 0).length}</strong></div>
+          <div className="erp-status-item">Usuários restritos: <strong>{usuarios.filter((u) => u.papel !== "ADMIN" && u.perfis.length + u.diretas + u.telas > 0).length}</strong></div>
+          <div className="erp-status-item">Administradores: <strong>{usuarios.filter((u) => u.papel === "ADMIN").length}</strong></div>
           {form.id > 0 && <div className="erp-status-item">Editando: <strong>{nomePerfil.get(form.id)}</strong></div>}
         </div>
         <div className="erp-status-spacer" /><span className="erp-status-brand">GRUPO VENTURE LTDA — VentureERP</span>

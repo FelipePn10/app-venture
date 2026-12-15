@@ -440,6 +440,10 @@ export interface PreviaTotaisNFe {
   valor_pis: number;
   valor_cofins: number;
   valor_total_nf: number;
+  /** 2027 em diante: IBS/CBS por fora e o total que o cliente paga (vNFTot). */
+  valor_ibs?: number;
+  valor_cbs?: number;
+  valor_total_com_tributos?: number;
   conferencia: string;
 }
 
@@ -583,6 +587,9 @@ export async function previewExit(id: number): Promise<PreviaNFe> {
       valor_pis: parseNum(totais, 'valor_pis', 'ValorPIS'),
       valor_cofins: parseNum(totais, 'valor_cofins', 'ValorCOFINS'),
       valor_total_nf: parseNum(totais, 'valor_total_nf', 'ValorTotalNF'),
+      valor_ibs: parseNum(totais, 'valor_ibs', 'ValorIBS') || undefined,
+      valor_cbs: parseNum(totais, 'valor_cbs', 'ValorCBS') || undefined,
+      valor_total_com_tributos: parseNum(totais, 'valor_total_com_tributos', 'ValorTotalComTributos') || undefined,
       conferencia: parseStr(totais, 'conferencia', 'Conferencia'),
     },
     pagamento: {

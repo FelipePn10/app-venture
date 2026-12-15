@@ -29,9 +29,9 @@ export interface EmissaoDTO {
   customer_code?: number; fiscal_exit_id?: number; sales_order_code?: number; observacoes?: string;
 }
 
-export async function listarCertificados(f: { item?: number; cliente?: number; status?: string } = {}): Promise<Certificado[]> {
+export async function listarCertificados(f: { item?: string | number; cliente?: number; status?: string } = {}): Promise<Certificado[]> {
   const params: Record<string, string> = {};
-  if (f.item) params.item = String(f.item);
+  if (f.item) params.item_code = String(f.item);
   if (f.cliente) params.cliente = String(f.cliente);
   if (f.status) params.status = f.status;
   const { data } = await httpClient.get(CERT, { params });

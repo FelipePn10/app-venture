@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmar } from "@/components/ui/dialogos";
 import {
   type AcaoPendente, type Capa, type Membro, type MetodoCapa, type NCResumo, type OrigemCapa, type Problema, type Usuario,
   CATEGORIAS_ISHIKAWA, ETAPAS_8D, ETAPAS_SIMPLES,
@@ -11,6 +12,7 @@ import { useAcessoStore } from "@/store/acessoStore";
 import { useAuthStore } from "@/store/authStore";
 import { loadCustomers } from "@/services/lookups";
 import { LookupField } from "@/components/ui/LookupField";
+import { dataPuraBR, hojeLocal } from "@/utils/dataLocal";
 
 type FeedbackState = { type: "success" | "error" | "info"; message: string } | null;
 type Aba = "ncs" | "capas" | "acoes";
@@ -28,9 +30,9 @@ const PROBLEMA_CAMPOS: [keyof Problema, string][] = [
   ["o_que", "O quê (defeito)"], ["onde", "Onde"], ["quando", "Quando"], ["quem", "Quem detectou"],
   ["quanto", "Quanto (qtd / frequência)"], ["como", "Como aparece"], ["por_que_detectou", "Como foi detectado"],
 ];
-const dataBR = (s?: string) => (s ? new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString("pt-BR") : "—");
+const dataBR = dataPuraBR;
 const dataHora = (s?: string) => (s ? new Date(s).toLocaleString("pt-BR") : "—");
-const hojeISO = () => new Date().toISOString().slice(0, 10);
+const hojeISO = hojeLocal;
 const problemaVazio = (): Problema => ({ o_que: "", onde: "", quando: "", quem: "", quanto: "", como: "", por_que_detectou: "" });
 
 type Analise = {
@@ -91,7 +93,8 @@ export function Vins0500Page(): JSX.Element {
     try { mostrar(await obterCapa(id)); } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
   }
 
-  async function executar(fn: () => Promise<Capa>, msg: (c: Capa) => string) {
+  // Devolve se deu certo: o formulário só é limpo no sucesso (QA-094).
+  async function executar(fn: () => Promise<Capa>, msg: (c: Capa) => string): Promise<boolean> {
     setBusy(true); setFeedback(null);
     try {
       const c = await fn();
@@ -99,15 +102,17 @@ export function Vins0500Page(): JSX.Element {
       // A lista ao lado (NCs com a CAPA, CAPAs, ações) muda junto.
       await recarregar();
       setFeedback({ type: "success", message: msg(c) });
-    } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
+      return true;
+    } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); return false; } finally { setBusy(false); }
   }
 
   async function criar() {
-    await executar(() => abrirCapa({
+    const ok = await executar(() => abrirCapa({
       metodo: nova.metodo, origem: nova.origem, titulo: nova.titulo, prazo: nova.prazo || undefined,
       ncs: nova.origem === "NC" ? marcadas : undefined,
       supplier_code: Number(nova.fornecedor) || undefined, customer_code: Number(nova.cliente) || undefined,
     }), (c) => `CAPA ${c.numero} aberta (${c.metodo}).`);
+    if (!ok) return;
     setNova((n) => ({ ...n, mostrar: false, titulo: "" }));
     setMarcadas([]);
   }
@@ -364,8 +369,8 @@ export function Vins0500Page(): JSX.Element {
                               ? <input className="erp-input" placeholder="evidência" value={evidencias[x.id] ?? ""} onChange={(e) => setEvidencias((m) => ({ ...m, [x.id]: e.target.value }))} /> : "—")}</td>
                             <td>{editavel && x.ciclo === aberta.ciclo && (x.status === "PENDENTE" || x.status === "EM_ANDAMENTO") && (
                               <div style={{ display: "flex", gap: 4 }}>
-                                {x.status === "PENDENTE" && <button className="erp-btn erp-btn-sm" onClick={() => void executar(() => atualizarAcao(aberta.id, x.id, { status: "EM_ANDAMENTO" }), () => "Ação em andamento.")}>Iniciar</button>}
-                                <button className="erp-btn erp-btn-sm" onClick={() => void executar(() => atualizarAcao(aberta.id, x.id, { status: "CONCLUIDA", evidencia: evidencias[x.id] }), () => "Ação concluída.")}>Concluir</button>
+                                {x.status === "PENDENTE" && <button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void executar(() => atualizarAcao(aberta.id, x.id, { status: "EM_ANDAMENTO" }), () => "Ação em andamento.")}>Iniciar</button>}
+                                <button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void executar(() => atualizarAcao(aberta.id, x.id, { status: "CONCLUIDA", evidencia: evidencias[x.id] }), () => "Ação concluída.")}>Concluir</button>
                               </div>
                             )}</td>
                           </tr>
@@ -385,7 +390,7 @@ export function Vins0500Page(): JSX.Element {
                       <input className="erp-input" type="date" value={acao.prazo} onChange={(e) => setAcao((a) => ({ ...a, prazo: e.target.value }))} /></div>
                     <div className="erp-field erp-c1"><label className="erp-label">&nbsp;</label>
                       <button className="erp-btn" disabled={busy || !acao.descricao.trim() || !acao.responsavel}
-                        onClick={() => void executar(() => adicionarAcao(aberta.id, acao), () => "Ação incluída.").then(() => setAcao((a) => ({ ...a, descricao: "" })))}>Incluir</button></div>
+                        onClick={() => void executar(() => adicionarAcao(aberta.id, acao), () => "Ação incluída.").then((ok) => { if (ok) setAcao((a) => ({ ...a, descricao: "" })); })}>Incluir</button></div>
                   </>)}
                 </div></div>
 
@@ -415,7 +420,10 @@ export function Vins0500Page(): JSX.Element {
                   <div className="erp-fieldset"><div className="erp-fieldset-head">Cancelar a CAPA</div><div className="erp-fieldset-body">
                     <div className="erp-field erp-c8"><input className="erp-input" placeholder="motivo" value={motivoCancel} onChange={(e) => setMotivoCancel(e.target.value)} /></div>
                     <div className="erp-field erp-c2"><button className="erp-btn erp-btn-danger" disabled={busy || !motivoCancel.trim() || !pode("EXCLUIR")}
-                      onClick={() => void executar(() => cancelarCapa(aberta.id, motivoCancel), (c) => `CAPA ${c.numero} cancelada.`)}>Cancelar CAPA</button></div>
+                      onClick={() => void (async () => {
+                        if (!(await confirmar({ titulo: "Cancelar CAPA", mensagem: `Cancelar a CAPA ${aberta.numero}? O cancelamento não se desfaz.`, rotulo: "Cancelar CAPA", tom: "perigo" }))) return;
+                        await executar(() => cancelarCapa(aberta.id, motivoCancel), (c) => `CAPA ${c.numero} cancelada.`);
+                      })()}>Cancelar CAPA</button></div>
                   </div></div>
                 )}
 

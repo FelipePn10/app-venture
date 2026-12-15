@@ -46,6 +46,11 @@ export interface ShipmentDTO {
   vehicle_plate?: string;
   driver_name?: string;
   driver_document?: string;
+  /** Motorista da casa (funcionário); vazio = motorista da transportadora. */
+  driver_employee_id?: number;
+  /** Quem separou e quem conferiu (função Conferente / separador). */
+  separator_employee_id?: number;
+  checker_employee_id?: number;
   antt_code?: string;
   seals?: string;
   estimated_delivery?: string;
@@ -96,6 +101,8 @@ export interface TransportDTO {
   vehicle_plate?: string;
   driver_name?: string;
   driver_document?: string;
+  /** Motorista da casa (funcionário); vazio = motorista da transportadora. */
+  driver_employee_id?: number;
   antt_code?: string;
   seals?: string;
   estimated_delivery?: string;
@@ -131,6 +138,9 @@ function parseShipment(raw: unknown): ShipmentDTO {
     insurance_value: parseNum(o, 'insurance_value', 'InsuranceValue'),
     vehicle_plate: parseStr(o, 'vehicle_plate', 'VehiclePlate') || undefined,
     driver_name: parseStr(o, 'driver_name', 'DriverName') || undefined,
+    driver_employee_id: parseNum(o, 'driver_employee_id') || undefined,
+    separator_employee_id: parseNum(o, 'separator_employee_id') || undefined,
+    checker_employee_id: parseNum(o, 'checker_employee_id') || undefined,
     antt_code: parseStr(o, 'antt_code', 'AnttCode') || undefined,
     seals: parseStr(o, 'seals', 'Seals') || undefined,
     estimated_delivery: parseStr(o, 'estimated_delivery', 'EstimatedDelivery') || undefined,
@@ -213,11 +223,11 @@ export async function conferItem(code: number, itemId: number, conferredQty: num
 }
 
 // ── Ciclo de vida ──
-export async function separateShipment(code: number): Promise<void> {
-  await httpClient.post(`${BASE}/${code}/separate`, {});
+export async function separateShipment(code: number, employeeId?: number): Promise<void> {
+  await httpClient.post(`${BASE}/${code}/separate`, employeeId ? { employee_id: employeeId } : {});
 }
-export async function conferShipment(code: number): Promise<void> {
-  await httpClient.post(`${BASE}/${code}/confer`, {});
+export async function conferShipment(code: number, employeeId?: number): Promise<void> {
+  await httpClient.post(`${BASE}/${code}/confer`, employeeId ? { employee_id: employeeId } : {});
 }
 export async function shipShipment(code: number, acceptDivergences = false): Promise<void> {
   await httpClient.post(`${BASE}/${code}/ship`, { accept_divergences: acceptDivergences });
@@ -280,7 +290,7 @@ export const LOAD_STATUS_LABEL: Record<LoadStatus, string> = {
 };
 export interface LoadDTO {
   code: number; status: LoadStatus; description?: string; carrier_code?: number; shipping_carrier_id?: number; vehicle_plate?: string; driver_name?: string;
-  driver_document?: string; route_code?: string; origin?: string; destination?: string; dispatch_box_code?: string;
+  driver_document?: string; driver_employee_id?: number; route_code?: string; origin?: string; destination?: string; dispatch_box_code?: string;
   planned_ship_date?: string; estimated_delivery?: string; notes?: string;
   total_shipments: number; total_fiscal_notes: number; total_volumes: number; total_gross_weight: number;
   shipments: { shipment_code: number; sequence: number }[];
@@ -296,7 +306,7 @@ function parseLoad(raw: unknown): LoadDTO {
   return {
     code: parseNum(o, 'code'), status: (parseStr(o, 'status') || 'PLANNED') as LoadStatus, description: s('description'),
     carrier_code: parseNum(o, 'carrier_code') || undefined, shipping_carrier_id: parseNum(o, 'shipping_carrier_id') || undefined, vehicle_plate: s('vehicle_plate'), driver_name: s('driver_name'),
-    driver_document: s('driver_document'), route_code: s('route_code'), origin: s('origin'), destination: s('destination'),
+    driver_document: s('driver_document'), driver_employee_id: parseNum(o, 'driver_employee_id') || undefined, route_code: s('route_code'), origin: s('origin'), destination: s('destination'),
     dispatch_box_code: s('dispatch_box_code'), planned_ship_date: s('planned_ship_date')?.slice(0, 10),
     estimated_delivery: s('estimated_delivery')?.slice(0, 10), notes: s('notes'),
     total_shipments: parseNum(o, 'total_shipments'), total_fiscal_notes: parseNum(o, 'total_fiscal_notes'),
@@ -325,7 +335,7 @@ export async function createLoad(dto: Partial<LoadDTO>): Promise<LoadDTO> {
   const vazio = (v?: string) => (v && v.trim() ? v.trim() : undefined);
   const { data } = await httpClient.post(`${BASE}/loads`, {
     description: vazio(dto.description), carrier_code: dto.carrier_code || undefined, shipping_carrier_id: dto.shipping_carrier_id || undefined, vehicle_plate: vazio(dto.vehicle_plate),
-    driver_name: vazio(dto.driver_name), driver_document: vazio(dto.driver_document), route_code: vazio(dto.route_code),
+    driver_name: vazio(dto.driver_name), driver_document: vazio(dto.driver_document), driver_employee_id: dto.driver_employee_id || undefined, route_code: vazio(dto.route_code),
     origin: vazio(dto.origin), destination: vazio(dto.destination), dispatch_box_code: vazio(dto.dispatch_box_code),
     planned_ship_date: vazio(dto.planned_ship_date), estimated_delivery: vazio(dto.estimated_delivery), notes: vazio(dto.notes),
   });

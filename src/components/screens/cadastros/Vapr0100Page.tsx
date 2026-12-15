@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  type NivelAprovacao, type PoliticaAprovacao, type SolicitacaoAprovacao,
-  aprovarSolicitacao, listarPoliticasAprovacao, listarSolicitacoes, obterSolicitacao, reprovarSolicitacao, salvarPoliticaAprovacao,
+  type DelegacaoAprovacao, type NivelAprovacao, type PoliticaAprovacao, type SolicitacaoAprovacao,
+  aprovarSolicitacao, cancelarDelegacao, criarDelegacao, listarDelegacoes, listarPoliticasAprovacao, listarSolicitacoes, obterSolicitacao,
+  reprovarSolicitacao, salvarPoliticaAprovacao, usuariosParaDelegar,
 } from "@/services/aprovacaoService";
+import { confirmar } from "@/components/ui/dialogos";
+import { hojeLocal } from "@/utils/dataLocal";
 import { obterParametrosComerciais, salvarParametrosComerciais } from "@/services/parametrosComerciaisService";
 import { type PerfilAcesso, type UsuarioAcesso, listarPerfis, listarUsuariosAcesso } from "@/services/acessoService";
 import { errMessage } from "@/services/fiscalShared";
@@ -10,7 +13,12 @@ import { ExportButton } from "@/components/ui/ExportButton";
 import { useAuthStore } from "@/store/authStore";
 
 type FeedbackState = { type: "success" | "error" | "info"; message: string } | null;
-type Aba = "pendentes" | "historico" | "politicas";
+type Aba = "pendentes" | "historico" | "delegacoes" | "politicas";
+const dataBR = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR");
+const SITUACAO_DELEGACAO: Record<DelegacaoAprovacao["situacao"], [string, string]> = {
+  VIGENTE: ["Vigente", "erp-badge-green"], PROGRAMADA: ["Programada", "erp-badge-amber"], ENCERRADA: ["Encerrada", "erp-badge-gray"], CANCELADA: ["Cancelada", "erp-badge-gray"],
+};
+const NOVA_DELEGACAO = { titular: "", substituto: "", inicio: "", fim: "", motivo: "" };
 // O backend manda o valor como decimal exato (texto); a tela só formata.
 const money = (n?: number | string) => Number(n ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataHora = (s?: string) => (s ? new Date(s).toLocaleString("pt-BR") : "—");
@@ -22,10 +30,11 @@ const ROTULO_EVENTO: Record<string, string> = {
   SOLICITADA: "Solicitada", APROVADA_NIVEL: "Aprovou o nível", APROVADA: "Aprovou (final)", REPROVADA: "Reprovou", CANCELADA: "Cancelou",
 };
 
-type NivelForm = { valor_ate: string; aprovador: string };
+type NivelForm = { valor_ate: string; aprovador: string; substituto?: string };
 const nivelParaForm = (n: NivelAprovacao): NivelForm => ({
   valor_ate: n.valor_ate == null ? "" : String(n.valor_ate),
-  aprovador: n.perfil_id ? `perfil:${n.perfil_id}` : n.user_id ? `usuario:${n.user_id}` : "",
+  aprovador: n.gestor ? "gestor" : n.perfil_id ? `perfil:${n.perfil_id}` : n.user_id ? `usuario:${n.user_id}` : "",
+  substituto: n.gestor && n.perfil_id ? String(n.perfil_id) : "",
 });
 
 export function Vapr0100Page(): JSX.Element {
@@ -41,12 +50,19 @@ export function Vapr0100Page(): JSX.Element {
   const [usuarios, setUsuarios] = useState<UsuarioAcesso[]>([]);
   // Alçada de desconto da linha do pedido (vazio = sem limite).
   const [alcada, setAlcada] = useState("");
+  const [delegacoes, setDelegacoes] = useState<DelegacaoAprovacao[]>([]);
+  const [pessoas, setPessoas] = useState<{ user_id: string; nome: string }[]>([]);
+  const [nova, setNova] = useState(NOVA_DELEGACAO);
   const [edicao, setEdicao] = useState<Record<string, { ativa: boolean; segregacao: boolean; descricao: string; niveis: NivelForm[] }>>({});
 
   const recarregar = useCallback(async () => {
     setBusy(true);
     try {
       setLista(await listarSolicitacoes(aba === "pendentes" ? "PENDENTE" : ""));
+      if (aba === "delegacoes") {
+        const [d, p] = await Promise.all([listarDelegacoes(), usuariosParaDelegar()]);
+        setDelegacoes(d); setPessoas(p);
+      }
       if (isAdmin && aba === "politicas") {
         const [p, pf, us, pc] = await Promise.all([listarPoliticasAprovacao(), listarPerfis(), listarUsuariosAcesso(), obterParametrosComerciais()]);
         setPoliticas(p); setPerfis(pf); setUsuarios(us);
@@ -89,8 +105,9 @@ export function Vapr0100Page(): JSX.Element {
       const [kind, id] = n.aprovador.split(":");
       return {
         valor_ate: n.valor_ate.trim() === "" ? null : Number(n.valor_ate.replace(",", ".")),
-        perfil_id: kind === "perfil" ? Number(id) : null,
+        perfil_id: kind === "perfil" ? Number(id) : kind === "gestor" && n.substituto ? Number(n.substituto) : null,
         user_id: kind === "usuario" ? id : null,
+        gestor: kind === "gestor",
       };
     });
     setBusy(true); setFeedback(null);
@@ -113,6 +130,27 @@ export function Vapr0100Page(): JSX.Element {
       setAlcada(r.desconto_max_pct == null ? "" : String(r.desconto_max_pct).replace(".", ","));
       setFeedback({ type: "success", message: r.desconto_max_pct == null ? "Alçada removida: o desconto da linha não tem limite." : `Alçada gravada: desconto acima de ${String(r.desconto_max_pct).replace(".", ",")}% vai à aprovação.` });
     } catch (err) { setFeedback({ type: "error", message: errMessage(err) }); } finally { setBusy(false); }
+  }
+
+  async function delegar() {
+    if (!nova.substituto || !nova.inicio || !nova.fim) { setFeedback({ type: "error", message: "Informe o substituto, o início e o fim." }); return; }
+    setBusy(true); setFeedback(null);
+    try {
+      const d = await criarDelegacao({ titular: nova.titular || undefined, substituto: nova.substituto, inicio: nova.inicio, fim: nova.fim, motivo: nova.motivo.trim() || undefined });
+      setFeedback({ type: "success", message: `De ${dataBR(d.inicio)} a ${dataBR(d.fim)}, ${d.substituto_nome} aprova em nome de ${d.titular_nome}. No histórico aparecem os dois.` });
+      setNova(NOVA_DELEGACAO);
+      setDelegacoes(await listarDelegacoes());
+    } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
+  }
+
+  async function cancelar(d: DelegacaoAprovacao) {
+    if (!(await confirmar({ titulo: "Cancelar delegação", mensagem: `${d.substituto_nome} deixa de aprovar em nome de ${d.titular_nome}. O cancelamento não se desfaz.`, rotulo: "Cancelar delegação", tom: "perigo" }))) return;
+    setBusy(true); setFeedback(null);
+    try {
+      await cancelarDelegacao(d.id);
+      setFeedback({ type: "success", message: "Delegação cancelada." });
+      setDelegacoes(await listarDelegacoes());
+    } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
   }
 
   const pendentesMinhas = lista.filter((s) => s.status === "PENDENTE" && s.posso_aprovar).length;
@@ -141,6 +179,7 @@ export function Vapr0100Page(): JSX.Element {
           <div className="erp-tabs">
             <button className={`erp-tab ${aba === "pendentes" ? "active" : ""}`} onClick={() => setAba("pendentes")}>Pendentes{pendentesMinhas > 0 ? ` (${pendentesMinhas} minhas)` : ""}</button>
             <button className={`erp-tab ${aba === "historico" ? "active" : ""}`} onClick={() => setAba("historico")}>Histórico</button>
+            <button className={`erp-tab ${aba === "delegacoes" ? "active" : ""}`} onClick={() => setAba("delegacoes")}>Delegações</button>
             {isAdmin && <button className={`erp-tab ${aba === "politicas" ? "active" : ""}`} onClick={() => setAba("politicas")}>Políticas de alçada</button>}
           </div>
           <div className="erp-detail-body">
@@ -164,7 +203,7 @@ export function Vapr0100Page(): JSX.Element {
                         <td>
                           <span className={`erp-badge ${ROTULO_STATUS[s.status]?.[1] ?? "erp-badge-gray"}`}>{ROTULO_STATUS[s.status]?.[0] ?? s.status}</span>
                           {s.status === "PENDENTE" && (s.posso_aprovar
-                            ? <><br /><small style={{ color: "var(--v-ok, #2e7d32)" }}>sua vez</small></>
+                            ? <><br /><small style={{ color: "var(--v-ok, #2e7d32)" }}>{s.como_substituto_de ? `sua vez — substituindo ${s.como_substituto_de}` : "sua vez"}</small></>
                             : <><br /><small style={{ opacity: 0.7 }}>{s.motivo_bloqueio}</small></>)}
                         </td>
                         <td><button className={`erp-btn erp-btn-sm ${s.posso_aprovar ? "erp-btn-primary" : ""}`} onClick={() => void abrir(s)}>{s.posso_aprovar ? "Decidir" : "Ver"}</button></td>
@@ -174,6 +213,49 @@ export function Vapr0100Page(): JSX.Element {
                 </table>
               </div></div></div>
             )}
+
+            {aba === "delegacoes" && (<>
+              <div className="erp-fieldset"><div className="erp-fieldset-head">Delegar aprovações</div><div className="erp-fieldset-body">
+                {isAdmin && (
+                  <div className="erp-field erp-c3"><label className="erp-label" htmlFor="del-titular">Aprovações de</label>
+                    <select id="del-titular" className="erp-input" value={nova.titular} onChange={(e) => setNova({ ...nova, titular: e.target.value })}>
+                      <option value="">Minhas</option>
+                      {pessoas.map((u) => <option key={u.user_id} value={u.user_id}>{u.nome}</option>)}
+                    </select></div>
+                )}
+                <div className="erp-field erp-c3"><label className="erp-label erp-req" htmlFor="del-sub">Substituto</label>
+                  <select id="del-sub" className="erp-input" value={nova.substituto} onChange={(e) => setNova({ ...nova, substituto: e.target.value })}>
+                    <option value="">— escolha —</option>
+                    {pessoas.map((u) => <option key={u.user_id} value={u.user_id}>{u.nome}</option>)}
+                  </select></div>
+                <div className="erp-field erp-c2"><label className="erp-label erp-req" htmlFor="del-ini">De</label>
+                  <input id="del-ini" className="erp-input" type="date" min={hojeLocal()} value={nova.inicio} onChange={(e) => setNova({ ...nova, inicio: e.target.value })} /></div>
+                <div className="erp-field erp-c2"><label className="erp-label erp-req" htmlFor="del-fim">Até</label>
+                  <input id="del-fim" className="erp-input" type="date" min={nova.inicio || hojeLocal()} value={nova.fim} onChange={(e) => setNova({ ...nova, fim: e.target.value })} /></div>
+                <div className={`erp-field ${isAdmin ? "erp-c2" : "erp-c5"}`}><label className="erp-label" htmlFor="del-motivo">Motivo</label>
+                  <input id="del-motivo" className="erp-input" placeholder="Ex.: férias" value={nova.motivo} onChange={(e) => setNova({ ...nova, motivo: e.target.value })} /></div>
+                <div className="erp-field erp-c12" style={{ display: "flex", flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "flex-start", textAlign: "left" }}>
+                  <button className="erp-btn erp-btn-primary" style={{ flex: "none" }} disabled={busy} onClick={() => void delegar()}>Delegar</button>
+                  <small style={{ flex: 1 }}>No período, o substituto aprova o que o titular aprovaria, em nome dele — os dois ficam no histórico. A segregação vale para os dois: ninguém aprova o que pediu nem dois níveis da mesma solicitação. As férias lançadas no cadastro do funcionário também podem indicar o substituto.</small>
+                </div>
+              </div></div>
+              <div className="erp-fieldset"><div className="erp-fieldset-head">Delegações{isAdmin ? " da empresa" : " de/para você"} — <span style={{ fontWeight: 400, opacity: 0.65 }}>{delegacoes.length}</span></div><div className="erp-fieldset-body"><div className="erp-field erp-c12">
+                <table className="erp-grid">
+                  <thead><tr><th>Aprovações de</th><th>Substituto</th><th>Período</th><th>Motivo</th><th>Situação</th><th style={{ width: 90 }} /></tr></thead>
+                  <tbody>
+                    {delegacoes.length === 0 && <tr><td colSpan={6} className="erp-grid-empty">Nenhuma delegação.</td></tr>}
+                    {delegacoes.map((d) => (
+                      <tr key={d.id}>
+                        <td>{d.titular_nome}</td><td>{d.substituto_nome}</td><td>{dataBR(d.inicio)} a {dataBR(d.fim)}</td>
+                        <td><small>{d.motivo || "—"}{d.pela_ausencia ? " (lançada com a ausência)" : ""}</small></td>
+                        <td><span className={`erp-badge ${SITUACAO_DELEGACAO[d.situacao][1]}`}>{SITUACAO_DELEGACAO[d.situacao][0]}</span></td>
+                        <td>{d.posso_cancelar && <button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void cancelar(d)}>Cancelar</button>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div></div></div>
+            </>)}
 
             {isAdmin && aba === "politicas" && politicas.map((p) => {
               const e = edicao[p.tipo];
@@ -207,9 +289,16 @@ export function Vapr0100Page(): JSX.Element {
                             <td>
                               <select className="erp-input" value={n.aprovador} onChange={(ev) => mudarNivel(p.tipo, i, "aprovador", ev.target.value)}>
                                 <option value="">— escolha —</option>
+                                <option value="gestor">Gestor de quem pediu (cadastro de funcionário)</option>
                                 <optgroup label="Perfil de acesso">{perfis.map((pf) => <option key={pf.id} value={`perfil:${pf.id}`}>{pf.nome}</option>)}</optgroup>
                                 <optgroup label="Usuário">{usuarios.map((u) => <option key={u.user_id} value={`usuario:${u.user_id}`}>{u.nome || u.email}</option>)}</optgroup>
                               </select>
+                              {n.aprovador === "gestor" && (
+                                <select className="erp-input" style={{ marginTop: 4 }} aria-label={`Substituto do nível ${i + 1}`} value={n.substituto ?? ""} onChange={(ev) => mudarNivel(p.tipo, i, "substituto", ev.target.value)}>
+                                  <option value="">Sem gestor com login: ninguém aprova</option>
+                                  {perfis.map((pf) => <option key={pf.id} value={pf.id}>Sem gestor com login: perfil {pf.nome}</option>)}
+                                </select>
+                              )}
                             </td>
                             <td><button className="erp-btn erp-btn-sm" disabled={e.niveis.length === 1} onClick={() => setEdicao((x) => ({ ...x, [p.tipo]: { ...e, niveis: e.niveis.filter((_, k) => k !== i) } }))}>Remover</button></td>
                           </tr>
@@ -242,13 +331,14 @@ export function Vapr0100Page(): JSX.Element {
                 <thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Nível</th><th>Justificativa</th></tr></thead>
                 <tbody>
                   {(aberta.eventos ?? []).map((ev, i) => (
-                    <tr key={i}><td><small>{dataHora(ev.created_at)}</small></td><td>{ev.ator_nome}</td><td>{ROTULO_EVENTO[ev.evento] ?? ev.evento}</td><td>{ev.nivel ?? "—"}</td><td><small>{ev.justificativa}</small></td></tr>
+                    <tr key={i}><td><small>{dataHora(ev.created_at)}</small></td><td>{ev.ator_nome}{ev.em_nome_de && <><br /><small>em nome de {ev.em_nome_de}</small></>}</td><td>{ROTULO_EVENTO[ev.evento] ?? ev.evento}</td><td>{ev.nivel ?? "—"}</td><td><small>{ev.justificativa}</small></td></tr>
                   ))}
                 </tbody>
               </table>
               {aberta.status === "PENDENTE" && (
                 aberta.posso_aprovar ? (
                   <div style={{ marginTop: 12 }}>
+                    {aberta.como_substituto_de && <div className="erp-feedback info">Você decide como substituto de {aberta.como_substituto_de} (delegação vigente).</div>}
                     <label className="erp-label">Justificativa (obrigatória para reprovar)</label>
                     <textarea className="erp-input" rows={3} value={justificativa} onChange={(ev) => setJustificativa(ev.target.value)} />
                   </div>

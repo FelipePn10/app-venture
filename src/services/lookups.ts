@@ -876,8 +876,31 @@ export function loadEmployeesByRole(role: string): LookupLoader {
   );
 }
 
-/** Mecânicos — responsáveis por manutenção de recurso. */
-export const loadMaintenanceResponsibles = loadEmployeesByRole('MECANICO');
+/** Funcionários com o papel valendo hoje, pela chave interna (colunas `*_employee_id`). */
+export function loadEmployeesByRoleId(role: string): LookupLoader {
+  return cached(async () =>
+    (await listEmployeesByRole(role)).filter((e) => e.id).map((e) => ({
+      code: e.id!,
+      label: e.name || `Funcionário ${e.code}`,
+      sub: e.role || undefined,
+    })),
+  );
+}
+
+/** Manutentores — responsáveis por manutenção de recurso. */
+export const loadMaintenanceResponsibles = loadEmployeesByRole('MANUTENTOR');
+/** Técnicos de assistência — quem pode receber a ordem de serviço. */
+export const loadTechnicians = loadEmployeesByRole('TECNICO');
+/** Motoristas da casa, pela chave interna (romaneio e carga). */
+export const loadDriversById = loadEmployeesByRoleId('MOTORISTA');
+/** Compradores (pedido de compra e item), pelo código do funcionário. */
+export const loadBuyers = loadEmployeesByRole('COMPRADOR');
+/** Planejadores (PCP) do item, pelo código do funcionário. */
+export const loadPlanners = loadEmployeesByRole('PLANEJADOR');
+/** Inspetores da qualidade, pela chave interna (lote de inspeção). */
+export const loadInspectorsById = loadEmployeesByRoleId('INSPETOR');
+/** Conferentes / separadores da expedição, pela chave interna (romaneio). */
+export const loadCheckersById = loadEmployeesByRoleId('CONFERENTE');
 
 /**
  * Mecânicos pela chave interna. `machines.maintenance_responsible_employee_id`
@@ -885,13 +908,7 @@ export const loadMaintenanceResponsibles = loadEmployeesByRole('MECANICO');
  * mecânico de código 503 gravava o funcionário de id 503 (ou falhava). Na base
  * da Tecnofer os códigos vão de 1 a 28 e os ids de 31 a 58.
  */
-export const loadMaintenanceResponsiblesById = cached(async () =>
-  (await listEmployeesByRole('MECANICO')).filter((e) => e.id).map((e) => ({
-    code: e.id!,
-    label: e.name || `Funcionário ${e.code}`,
-    sub: e.role || undefined,
-  })),
-);
+export const loadMaintenanceResponsiblesById = loadEmployeesByRoleId('MANUTENTOR');
 
 // ─── Financeiro e fiscal: o que a pessoa não sabe de cabeça ──────────────────
 //

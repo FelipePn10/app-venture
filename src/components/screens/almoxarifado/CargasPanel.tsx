@@ -9,7 +9,7 @@ import { errMessage } from "@/services/fiscalShared";
 import { LookupField } from "@/components/ui/LookupField";
 import { EntityName } from "@/components/ui/EntityName";
 import { confirmar } from "@/components/ui/dialogos";
-import { loadShippingCarriers, loadCustomersById, loadFiscalExits } from "@/services/lookups";
+import { loadShippingCarriers, loadDriversById, loadCustomersById, loadFiscalExits } from "@/services/lookups";
 import { PlacaDaFrota } from "@/components/ui/PlacaDaFrota";
 import { hojeLocal } from "@/utils/dataLocal";
 import { FaturamentoDaCargaPanel } from "./FaturamentoDaCargaPanel";
@@ -136,7 +136,8 @@ export function CargasPanel(): JSX.Element {
                 <div className="erp-field erp-c2"><label className="erp-label">Saída prevista</label><input className="erp-input" type="date" value={nova.planned_ship_date ?? ""} onChange={(e) => setN("planned_ship_date", e.target.value)} /></div>
                 <div className="erp-field erp-c2"><label className="erp-label">Entrega prevista</label><input className="erp-input" type="date" value={nova.estimated_delivery ?? ""} onChange={(e) => setN("estimated_delivery", e.target.value)} /></div>
                 <div className="erp-field erp-c2"><label className="erp-label">Placa</label><PlacaDaFrota carrierId={nova.shipping_carrier_id} value={nova.vehicle_plate ?? ""} onChange={(placa, v) => { setN("vehicle_plate", placa); if (v?.driver_name) setN("driver_name", v.driver_name); if (v?.driver_document) setN("driver_document", v.driver_document); }} /></div>
-                <div className="erp-field erp-c3"><label className="erp-label">Motorista</label><input className="erp-input" value={nova.driver_name ?? ""} onChange={(e) => setN("driver_name", e.target.value)} /></div>
+                <div className="erp-field erp-c3"><label className="erp-label">Motorista da casa</label><LookupField value={nova.driver_employee_id} loader={loadDriversById} entityLabel="motorista" placeholder="Terceiro" clearable onChange={(c) => setNova((x) => ({ ...x, driver_employee_id: c ? Number(c) : undefined }))} /></div>
+                <div className="erp-field erp-c3"><label className="erp-label">Motorista</label><input className="erp-input" value={nova.driver_name ?? ""} disabled={!!nova.driver_employee_id} placeholder={nova.driver_employee_id ? "Nome do cadastro" : undefined} onChange={(e) => setN("driver_name", e.target.value)} /></div>
                 <div className="erp-field erp-c2"><label className="erp-label">Documento do motorista</label><input className="erp-input" value={nova.driver_document ?? ""} onChange={(e) => setN("driver_document", e.target.value)} /></div>
                 <div className="erp-field erp-c2"><label className="erp-label">Rota</label><input className="erp-input" value={nova.route_code ?? ""} onChange={(e) => setN("route_code", e.target.value)} /></div>
                 <div className="erp-field erp-c3"><label className="erp-label">Caixa de despacho</label>

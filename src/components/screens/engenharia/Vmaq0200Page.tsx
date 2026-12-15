@@ -1,4 +1,5 @@
 import { PerfilApsMaquina } from "./PerfilApsMaquina";
+import { EquipePostoPanel } from "./EquipePostoPanel";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import {
   type Machine,
@@ -778,6 +779,7 @@ export function Vmaq0200Page(): JSX.Element {
             </div>
           </div>
         </div>
+        {tipoEdit !== null && tipoForm.requires_operator && <EquipePostoPanel key={tipoEdit} typeCode={tipoEdit} />}
         </>)}
 
         {aba === "maquinas" && (<>

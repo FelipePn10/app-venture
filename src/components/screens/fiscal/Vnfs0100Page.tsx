@@ -87,7 +87,11 @@ export function Vnfs0100Page(): JSX.Element {
     setBusy(true); setFeedback(null);
     try {
       const r = await createNfse({ ...form, customer_code: tomadorCode, data_vencimento: form.data_vencimento || undefined });
-      const titulo = tomadorCode ? " Ao autorizar, o título a receber é gerado pelo valor líquido." : " Sem cliente do cadastro, a nota não gera título a receber.";
+      // 2027 em diante o IBS/CBS (cobrado por fora) soma no título (QA-095).
+      const de2027 = (form.data_emissao || "").slice(0, 4) >= "2027";
+      const titulo = tomadorCode
+        ? ` Ao autorizar, o título a receber é gerado pelo valor líquido${de2027 ? " mais o IBS/CBS cobrado por fora" : ""}.`
+        : " Sem cliente do cadastro, a nota não gera título a receber.";
       setFeedback({ type: "success", message: `NFS-e (RPS ${form.numero_rps}) criada. ISS: ${money(r.valor_iss)} · Líquido: ${money(r.valor_liquido)}.${titulo}` });
       novaNota(); setMode("list"); await reload();
     }
