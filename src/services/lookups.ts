@@ -189,6 +189,8 @@ export const loadMarketSegmentsById = cached(() => loadEndpointById('/api/custom
 /** Portadores pelo id (a política comercial referencia carriers.id). */
 export const loadCarriersById = cached(() => loadEndpointById('/api/customers/support/carriers', ['description', 'Description'], ['billing_type', 'BillingType']));
 export const loadTaxTypesById = cached(() => loadEndpointById('/api/customers/support/tax-types', ['description', 'Description']));
+/** Condição de pagamento pelo id (o fornecedor guarda o id da condição). */
+export const loadPaymentConditionsById = cached(() => loadEndpointById('/api/customers/support/payment-conditions', ['description', 'Description'], ['analysis_type', 'AnalysisType']));
 export const loadIcmsApuracaoLinesById = cached(() => loadEndpointById('/api/fiscal/support/linhas-apuracao-icms/', ['description', 'Description'], ['line_type']));
 export const loadIcmsAdjustmentCodesById = cached(() => loadEndpointById('/api/fiscal/support/codigos-ajuste-apuracao-icms/', ['description', 'Description'], ['uf']));
 export const loadCostCentersById = cached(() => loadEndpointById('/api/cost-center/list', ['description', 'Description', 'name', 'Name']));

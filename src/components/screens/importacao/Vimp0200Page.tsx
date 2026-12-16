@@ -5,6 +5,8 @@ import {
 } from "@/services/procurementService";
 import { errMessage, parseStr, parseNum, type Obj } from "@/services/fiscalShared";
 import { ExportButton } from "@/components/ui/ExportButton";
+import { LookupField } from "@/components/ui/LookupField";
+import { loadSuppliers } from "@/services/lookups";
 import { enumLabel } from "@/utils/enumLabels";
 
 type Feedback = { type: "success" | "error" | "info"; message: string } | null;
@@ -97,7 +99,7 @@ export function Vimp0200Page(): JSX.Element {
                 <div className="erp-fieldset-head">Capa</div>
                 <div className="erp-fieldset-body">
                   <div className="erp-field erp-c2"><label className="erp-label">Empresa</label><input className="erp-input num" type="number" value={capa.enterprise_code} onChange={(e) => setC("enterprise_code", e.target.value)} /></div>
-                  <div className="erp-field erp-c2"><label className="erp-label">Fornecedor</label><input className="erp-input num" type="number" value={capa.supplier_code} onChange={(e) => setC("supplier_code", e.target.value)} /></div>
+                  <div className="erp-field erp-c2"><label className="erp-label">Fornecedor</label><LookupField value={Number(capa.supplier_code) || undefined} onChange={(v) => setC("supplier_code", v ? String(v) : "")} loader={loadSuppliers} entityLabel="fornecedor" placeholder="Escolher fornecedor" clearable /></div>
                   <div className="erp-field erp-c3"><label className="erp-label">Referência (DI/DUIMP)</label><input className="erp-input" value={capa.reference} onChange={(e) => setC("reference", e.target.value)} /></div>
                   <div className="erp-field erp-c2"><label className="erp-label">Incoterm</label><input className="erp-input" value={capa.incoterm} onChange={(e) => setC("incoterm", e.target.value)} /></div>
                   <div className="erp-field erp-c1"><label className="erp-label">Moeda</label><input className="erp-input" value={capa.currency} onChange={(e) => setC("currency", e.target.value)} /></div>

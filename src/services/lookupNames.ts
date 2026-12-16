@@ -2,8 +2,8 @@ import { httpClient, unwrapArray, parseStr, parseNum, unwrapObject } from '@/ser
 import { aoInvalidarListas } from '@/services/lookupInvalidation';
 
 /**
- * Mapas id→nome para clientes e fornecedores, usados para exibir nomes em telas
- * que só recebem o ID (ex.: relatórios de aging detalhado). Resultado em cache
+ * Mapas código→nome para clientes e fornecedores, usados para exibir nomes em
+ * telas que só recebem o código (ex.: relatórios de aging detalhado). Resultado em cache
  * por sessão para evitar refetch.
  */
 
@@ -19,9 +19,11 @@ function buildMap(raw: unknown): NameMap {
   for (const item of unwrapArray(raw)) {
     const o = unwrapObject(item);
     if (!o) continue;
-    const id = parseNum(o, 'id', 'code', 'codigo');
+    // Os relatórios trazem o CÓDIGO (contas_pagar.fornecedor_id e
+    // contas_receber.cliente_id guardam o código), não o id do cadastro.
+    const codigo = parseNum(o, 'code', 'codigo');
     const name = parseStr(o, 'name', 'nome', 'trade_name', 'razao_social', 'razaoSocial');
-    if (id !== undefined && name) map.set(id, name);
+    if (codigo !== undefined && name) map.set(codigo, name);
   }
   return map;
 }

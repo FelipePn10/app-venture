@@ -258,7 +258,7 @@ regra de cada linha.
 | [VPCT0100](#vpct0100--parâmetros-de-compras) | Parâmetros de Compras | Tolerâncias de quantidade, preço e total (bloqueio ou alerta) e alçadas de aprovação do pedido de compra. |
 | [VTPS0100](#vtps0100--serviços-de-terceiros) | Serviços de Terceiros | Preços de serviço por item×fornecedor×operação e ordens de serviço (OF→requisição→OC). |
 | [VPDC0200](#vpdc0200--pedido-de-compra) | Pedido de Compra | Pedido de compra completo: capa, itens, alçada, PDF e envio ao fornecedor por e-mail, acompanhamento de entregas, histórico de preço, notas por linha, previsão de pagamentos e sugestões do MRP. |
-| [VSUP0500](#vsup0500--cadastro-de-fornecedor) | Cadastro de Fornecedor | Cadastrar fornecedores/transportadoras: dados, endereço, pastas (telefones/emails/vencimentos/contatos/empresas), SEFAZ, auto-fill CNPJ e bloqueio. |
+| [VSUP0500](#vsup0500--cadastro-de-fornecedor) | Cadastro de Fornecedor | Cadastrar fornecedores: dados, fiscal e Receita, compras, contas e PIX, documentos com validade, histórico, bloqueio por abrangência e pendências do cadastro. |
 | [VSUP0110](#vsup0110--conversão-de-um-por-item) | Conversão de UM por Item | Cadastrar fatores de conversão entre unidades de medida de um item (ex.: 1 CX = 12 UN) para o pedido de compra. |
 | [VSUP0120](#vsup0120--tabela-de-preço-de-compra) | Tabela de Preço de Compra | Cadastrar tabelas de preço de compra (genéricas ou por fornecedor) com vigência, moeda e itens. |
 | [VSUP0140](#vsup0140--cadastro-de-transportadora) | Cadastro de Transportadora | Cadastrar o perfil de transporte do fornecedor transportadora: RNTRC/ANTT, modal, tabela de frete, seguro, frota com motorista, regiões atendidas com prazo, ocorrências de entrega e cotação comparativa de frete. |
@@ -2506,36 +2506,62 @@ VAVR0200, VFIS0210 (NF de entrada), VFIN0200.
 
 #### VSUP0500 — Cadastro de Fornecedor
 
-**Para que serve.** O cadastro dos fornecedores, com endereços, telefones, e-mails,
-vencimentos, contatos e os dados por empresa.
+**Para que serve.** Quem é o fornecedor, como você compra dele, como recebe a
+mercadoria e como paga. O cabeçalho mostra a situação (ativo, bloqueado e o
+quê), a situação do CNPJ na Receita e as **pendências** do cadastro — clique
+numa pendência para ir direto à aba onde ela se resolve.
 
 **Passo a passo.**
-1. **Dados:** razão social, fantasia, pessoa, tipo de documento e CNPJ/CPF (com
-   CNPJ válido, é possível **consultar** os dados e revisar antes de salvar),
-   inscrições estadual e municipal, tipo de fornecedor, tipo de frete,
-   contribuinte do ICMS, plataforma de rastreio, GLN e demais marcadores.
-2. Salve. Depois preencha as pastas:
-   - **Endereços**, **Telefones** (com ranking), **E-mails**;
-   - **Vencimentos:** condição de pagamento, tipo de pagamento, mês subsequente;
-   - **Janela de recebimento:** de que horas a que horas o caminhão pode encostar
-     e quanto tempo a descarga leva (a portaria agenda a doca por isso);
-   - **Contatos:** nome, cargo, tipo de contato (comercial, fiscal, logística...),
-     ordem, telefone, e-mail, departamento e a marca de contato do pedido de
-     compra;
-   - **Empresas:** em que estabelecimento o fornecedor é usado, com conta
-     financeira, tipo de NF padrão, tabela de preço de compra e IPI.
+1. **Novo fornecedor → Dados:** razão social, fantasia, pessoa e CNPJ/CPF (a
+   tela pontua o número e confere o dígito). Com CNPJ válido, **Consultar CNPJ**
+   preenche nome, inscrição estadual e regime; endereço, telefone e e-mail da
+   Receita entram juntos quando você salvar. O mesmo CNPJ não pode ser
+   cadastrado duas vezes na empresa.
+2. **Fiscal:** contribuinte de ICMS, inscrições estadual e municipal e **regime
+   tributário** (Simples, MEI ou lucro presumido/real). Com o fornecedor salvo,
+   **Consultar Receita** atualiza a situação cadastral e o regime; se o CNPJ
+   estiver baixado ou inapto a tela avisa — nota de fornecedor nessa situação
+   pode ter o crédito do imposto glosado. Os campos de ramos específicos
+   (vitícola, Ministério da Agricultura, GLN, rastreio) ficam recolhidos.
+3. **Salvar.** As demais abas abrem depois de salvo.
+4. **Compras:** condição de pagamento sugerida no pedido, frete, homologação,
+   vencimentos com a **janela de recebimento** (de que horas a que horas o
+   caminhão pode encostar e quanto tempo a descarga leva) e o vínculo por
+   estabelecimento (conta financeira, tipo de nota, tabela de preço, IPI).
+5. **Financeiro:** a **forma de pagamento padrão** — os títulos da nota de
+   entrada sem forma informada herdam esta — e as **contas e chaves PIX**. A
+   conta marcada como principal é a única usada na remessa de pagamento ao
+   banco — em nome do titular dela, quando a conta é de outra pessoa ou empresa
+   (informe o nome e o CPF/CNPJ do titular, os dois);
+   fornecedor que recebe por PIX ou transferência precisa ter uma. Se a forma
+   padrão do fornecedor não for PIX nem transferência, título lançado para
+   boleto continua pedindo a linha digitável.
+6. **Endereços** (comercial, cobrança, coleta/entrega) e **Contatos**: o
+   telefone e o e-mail gerais da empresa e as pessoas de contato, com tipo,
+   cargo e a etiqueta do pedido de compra.
+7. **Documentos:** CND federal, CNDT, CRF do FGTS, ISO, licença ambiental,
+   alvará e outros, com validade e o arquivo anexado (**Ver** abre o arquivo).
+   A situação mostra *Vigente*, *Vence em breve* ou *Vencido*; antes de vencer
+   o sistema avisa quem assina o alerta de documento do fornecedor.
+8. **Histórico:** quem mudou o quê, quando e por quê — inclusive bloqueios e
+   contas bancárias. Não pode ser apagado.
 
-**Cadastros de apoio** (modo próprio da tela): tipos de fornecedor, tipos de
-contato e os **parâmetros de compras da empresa** — conta financeira padrão, tipo
-de fornecedor para compra, fornecedor genérico da NF-e, data-base dos vencimentos
-das notas de entrada, código de item único por fornecedor, exigir conta
-financeira, copiar observação para o pedido e para a NF de entrada, homologação
-padrão e usar a unidade de estoque.
+**Bloquear.** O botão **Bloquear…** pede o que fica bloqueado e o motivo, que
+fica no histórico: **Recebimento** impede aprovar a nota de entrada do
+fornecedor; **Pagamento** deixa os títulos dele fora da remessa ao banco;
+**Tudo** faz os dois. **Liberar** desfaz.
 
-**Bloquear / desbloquear** o fornecedor está na lista.
+**Pendências do cadastro** (barra): todos os fornecedores com algo a resolver,
+agrupados. *Trava* é o que impede um processo (pagamento por PIX sem conta,
+contribuinte sem inscrição, CNPJ irregular); *Atenção* é o que atrapalha
+(sem endereço, sem e-mail para o pedido, CNPJ não conferido há 6 meses,
+documento vencido ou vencendo).
+
+**Configurações** (barra): tipos de fornecedor, tipos de contato e os
+parâmetros de compras da empresa — inclusive com quantos dias de antecedência
+avisar do documento a vencer (padrão 30).
 
 **Telas relacionadas.** VSUP0130, VSUP0140 (transportadora), VPDC0200.
-
 ---
 
 #### VSUP0110 — Conversão de UM por Item
