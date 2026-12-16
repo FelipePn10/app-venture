@@ -1,6 +1,6 @@
 {
   "name": "erp-desktop-frontend",
-  "version": "1.19.35",
+  "version": "1.19.36",
   "private": true,
   "type": "module",
   "scripts": {
