@@ -124,6 +124,10 @@ export function Vben0100Page(): JSX.Element {
   const [serie, setSerie] = useState("1");
   // Nota que só devolve sobra e sucata (5903), sem cobrar serviço.
   const [semServico, setSemServico] = useState(false);
+  // Outras NF-e do mesmo cliente que podem voltar nesta nota (produto feito de
+  // matéria-prima de duas notas) e as que o usuário incluiu.
+  const [outrasRemessas, setOutrasRemessas] = useState<RemittanceDTO[]>([]);
+  const [incluidas, setIncluidas] = useState<RemittanceDTO[]>([]);
   const [nota, setNota] = useState<FaturamentoDTO | null>(null);
   const [historico, setHistorico] = useState<AuditEventDTO[] | null>(null);
 
@@ -177,7 +181,14 @@ export function Vben0100Page(): JSX.Element {
   const trocadasPeloSemServico = useRef<Set<string>>(new Set());
   // A proposta é refeita ao abrir a aba: o saldo do pedido muda com outras notas.
   const carregarProposta = useCallback(async (id: number) => {
-    const p = await getInvoiceProposal(id);
+    const [p, atual] = await Promise.all([getInvoiceProposal(id), getRemittance(id)]);
+    // Só entram remessas que o servidor aceitaria: mesmo cliente, mesmo pedido
+    // (ou nenhum), com saldo, sem bloqueio e sem outra nota em aberto.
+    // Falhar aqui não pode impedir o faturamento da remessa aberta: só some o quadro.
+    const candidatas = await listRemittances({ customer_code: atual.customer_code, with_balance: true }).catch(() => [] as RemittanceDTO[]);
+    setOutrasRemessas(candidatas.filter((r) => r.id !== id && !r.blocked && !r.pending_exit && r.status !== "ENCERRADA" && r.status !== "CANCELADA"
+      && (!r.sales_order_code || !atual.sales_order_code || r.sales_order_code === atual.sales_order_code)));
+    setIncluidas([]);
     setProposta(p);
     setLinhaPedido(p.servico.sales_order_item_code ?? null);
     setServico({
@@ -471,10 +482,27 @@ export function Vben0100Page(): JSX.Element {
     });
   };
 
+  /** Inclui ou tira da nota o material de outra NF-e do cliente. */
+  const alternarRemessa = (r: RemittanceDTO, incluir: boolean) => run(async () => {
+    if (!incluir) {
+      // Os itens vêm da remessa completa já carregada: a da lista pode vir sem eles.
+      const itens = new Set((incluidas.find((x) => x.id === r.id)?.itens ?? []).map((i) => i.id));
+      setIncluidas((p) => p.filter((x) => x.id !== r.id));
+      setADevolver((p) => Object.fromEntries(Object.entries(p).filter(([id]) => !itens.has(Number(id)))));
+      return;
+    }
+    const completa = await getRemittance(r.id);
+    setIncluidas((p) => [...p, completa]);
+    // Proposta igual à da principal: o saldo inteiro de cada linha.
+    setADevolver((p) => ({ ...p, ...Object.fromEntries(completa.itens.filter((i) => n(i.balance_qty) > 0)
+      .map((i) => [i.id, { qtd: paraCampo(i.balance_qty), tipo: (semServico ? "LEFTOVER" : "RETURN") as MovementType }])) }));
+  });
+
   const faturar = () => {
     if (!sel) return;
+    const daNota = new Set([sel, ...incluidas].flatMap((r) => r.itens.map((i) => i.id)));
     const devolucoes: DevolucaoNaNota[] = Object.entries(aDevolver)
-      .filter(([, v]) => n(paraApi(v.qtd)) > 0)
+      .filter(([id, v]) => daNota.has(Number(id)) && n(paraApi(v.qtd)) > 0)
       .map(([id, v]) => ({ remittance_item_id: Number(id), quantity: paraApi(v.qtd), movement_type: v.tipo }));
     if (devolucoes.length === 0) {
       setFeedback({ type: "error", message: semServico
@@ -493,7 +521,8 @@ export function Vben0100Page(): JSX.Element {
     void run(async () => {
       // O destinatário não é montado aqui: o servidor resolve pelo cadastro do
       // cliente da remessa, pelo mesmo caminho da nota de venda.
-      const emitida = await faturarBeneficiamento(sel.id, semServico ? { sem_servico: true, servico: {}, devolucoes, serie: serie.trim() || undefined } : {
+      const remessas_adicionais = incluidas.length ? incluidas.map((r) => r.id) : undefined;
+      const emitida = await faturarBeneficiamento(sel.id, semServico ? { sem_servico: true, servico: {}, devolucoes, remessas_adicionais, serie: serie.trim() || undefined } : {
         servico: {
           codigo_item: servico.codigo_item.trim() || undefined,
           descricao: servico.descricao.trim() || undefined,
@@ -503,6 +532,7 @@ export function Vben0100Page(): JSX.Element {
           sales_order_item_code: linhaPedido,
         },
         devolucoes,
+        remessas_adicionais,
         serie: serie.trim() || undefined,
       });
       setNota(emitida); setProposta(null); setHistorico(null);
@@ -520,7 +550,7 @@ export function Vben0100Page(): JSX.Element {
   const valorServico = n(paraApi(servico.quantidade)) * n(paraApi(servico.valor_unitario));
   const ABAS: Aba<AbaRemessa>[] = [
     { id: "itens", label: "Itens e movimentos", contador: sel?.itens.length ?? 0 },
-    { id: "faturar", label: "Faturamento", hint: "Nota com o serviço (5124) e a devolução do material (5902/5903), ou só sobra e sucata sem serviço", desabilitada: !sel || fechada(sel) },
+    { id: "faturar", label: "Faturamento", hint: "Nota com o serviço (5124) e a devolução do material (5902/5903), ou só sobra e sucata sem serviço", desabilitada: !sel || fechada(sel) || !!sel.pending_exit?.from_other_remittance },
     { id: "historico", label: "Histórico e auditoria" },
   ];
 
@@ -594,7 +624,7 @@ export function Vben0100Page(): JSX.Element {
                     <div className="vpl-record-sub"><EntityName code={sel.customer_code} loader={loadCustomers} prefix="Cliente" /> · {numeroDoPedido(sel) ? `Pedido ${numeroDoPedido(sel)}` : "sem pedido de beneficiamento"} · emitida em {data(sel.issue_date)}</div>
                   </div>
                   <div className="vpl-record-actions">
-                    {!fechada(sel) && temSaldo && !sel.blocked && <button className="erp-btn erp-btn-primary" onClick={() => setAba("faturar")} disabled={busy}>Faturar</button>}
+                    {!fechada(sel) && temSaldo && !sel.blocked && !sel.pending_exit?.from_other_remittance && <button className="erp-btn erp-btn-primary" onClick={() => setAba("faturar")} disabled={busy}>Faturar</button>}
                     {!fechada(sel) && !sel.pending_exit && <button className="erp-btn" onClick={() => { setFeedback(null); setVincular({ pedido: sel.sales_order_code ?? undefined }); }} disabled={busy}
                       title="Liga a remessa ao pedido de venda de beneficiamento do cliente">{sel.sales_order_code ? "Trocar pedido" : "Vincular pedido"}</button>}
                     {!fechada(sel) && (sel.blocked
@@ -618,7 +648,7 @@ export function Vben0100Page(): JSX.Element {
                       ? <p className="erp-note"><strong>Motivo da rejeição:</strong> {sel.pending_exit.rejection_reason.replace(/\.\s*$/, "")}. A nota guarda os dados de quando foi criada: se a correção foi no cadastro do cliente, no cBenef ou no texto legal, descarte a nota e fature de novo.</p>
                       : sel.pending_exit.status === "AGUARDANDO_AUTORIZACAO"
                         ? <p className="erp-note">A SEFAZ ainda não respondeu. Consulte a situação na tela de notas fiscais de saída.</p>
-                        : <p className="erp-note">O saldo já está reservado para esta nota. Transmita para autorizar, ou descarte para devolver o saldo ao cliente.</p>}
+                        : <p className="erp-note">O saldo já está reservado para esta nota{sel.pending_exit.from_other_remittance ? ", que é de outra NF-e do cliente e leva o material desta junto. Enquanto ela não for autorizada, esta remessa não abre nota própria" : ""}. Transmita para autorizar, ou descarte para devolver o saldo ao cliente.</p>}
                   </Painel>
                 )}
 
@@ -747,11 +777,11 @@ export function Vben0100Page(): JSX.Element {
 
                   <Painel titulo={semServico ? "Devolução de sobra e sucata — CFOP 5903" : "Devolução do material — CFOP 5902 / 5903"} sub="proposta: o saldo inteiro de cada linha" flush>
                     <table className="erp-grid">
-                      <thead><tr><th>Item do cliente</th><th>Descrição</th><th>UM</th><th className="num">Saldo aqui</th><th>Devolver nesta nota</th><th>Como</th></tr></thead>
+                      <thead><tr><th>NF-e</th><th>Item do cliente</th><th>Descrição</th><th>UM</th><th className="num">Saldo aqui</th><th>Devolver nesta nota</th><th>Como</th></tr></thead>
                       <tbody>
-                        {sel.itens.filter((i) => n(i.balance_qty) > 0).map((item) => (
+                        {[sel, ...incluidas].flatMap((r) => r.itens.filter((i) => n(i.balance_qty) > 0).map((item) => ({ r, item }))).map(({ r, item }) => (
                           <tr key={item.id}>
-                            <td>{item.customer_item_code}</td><td>{item.description}</td><td>{item.uom}</td>
+                            <td>{r.nfe_number}</td><td>{item.customer_item_code}</td><td>{item.description}</td><td>{item.uom}</td>
                             <td className="num">{num(n(item.balance_qty), 4)}</td>
                             <td><input className="erp-cell-input num" inputMode="decimal" aria-label={`Devolver ${item.customer_item_code}`} value={aDevolver[item.id]?.qtd ?? ""}
                               onChange={(e) => setADevolver((p) => ({ ...p, [item.id]: { qtd: e.target.value, tipo: p[item.id]?.tipo ?? (semServico ? "LEFTOVER" : "RETURN") } }))} /></td>
@@ -766,6 +796,24 @@ export function Vben0100Page(): JSX.Element {
                       </tbody>
                     </table>
                   </Painel>
+
+                  {outrasRemessas.length > 0 && (
+                    <Painel titulo="Material de outras NF-e do cliente" sub="o produto usou matéria-prima de mais de uma nota? inclua a outra NF-e: o serviço é cobrado uma vez e a nota cita todas" flush>
+                      <table className="erp-grid">
+                        <thead><tr><th></th><th>NF-e</th><th>Emissão</th><th>Pedido</th><th className="num">Saldo aqui</th></tr></thead>
+                        <tbody>{outrasRemessas.map((r) => {
+                          const marcada = incluidas.some((x) => x.id === r.id);
+                          return (
+                            <tr key={r.id}>
+                              <td><input type="checkbox" aria-label={`Incluir a NF-e ${r.nfe_number}`} checked={marcada} disabled={busy} onChange={(e) => void alternarRemessa(r, e.target.checked)} /></td>
+                              <td>{r.nfe_number}/{r.nfe_series}</td><td>{data(r.issue_date)}</td><td>{numeroDoPedido(r) ?? "—"}</td>
+                              <td className="num">{num(n(r.saldo_total), 4)}</td>
+                            </tr>
+                          );
+                        })}</tbody>
+                      </table>
+                    </Painel>
+                  )}
 
                   <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                     <label className="erp-label" htmlFor="ben-serie" style={{ margin: 0 }}>Série</label>

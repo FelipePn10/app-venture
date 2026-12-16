@@ -67,6 +67,8 @@ export interface PendingExitDTO {
   series: string;
   status: string;
   rejection_reason?: string | null;
+  /** A nota é de outra remessa do cliente e devolve material desta junto. */
+  from_other_remittance?: boolean;
 }
 
 export interface RemittanceDTO {
@@ -231,6 +233,8 @@ export interface PedidoDeFaturamento {
    */
   /** Nota que só devolve sobra e sucata (5903), sem cobrar serviço: `servico` vai vazio. */
   sem_servico?: boolean;
+  /** Outras remessas (NF-e) do mesmo cliente cujo material volta nesta nota. */
+  remessas_adicionais?: number[];
   servico: {
     codigo_item?: string;
     descricao?: string;

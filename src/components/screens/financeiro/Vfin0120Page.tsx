@@ -1,5 +1,5 @@
 import { getParametrosContabilizacao, listAccounts } from "@/services/accountingService";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import {
   type PlanoConta, type PlanoContaDTO, type PlanoTipo, type PlanoNatureza, type UsoCadastroResumo,
   listPlanoContasCadastro, createPlanoConta, updatePlanoConta, deletePlanoConta, usoPlanoConta,
@@ -23,10 +23,13 @@ export function Vfin0120Page(): JSX.Element {
   const isAdmin = useAuthStore((state) => state.user?.role?.toUpperCase() === "ADMIN");
   const [form, setForm] = useState<PlanoContaDTO>(EMPTY);
   const [list, setList] = useState<PlanoConta[]>([]);
-  const contasPai = useMemo(() => list.map((p) => ({ code: p.codigo, label: p.descricao, sub: enumLabel(p.tipo) })), [list]);
+  // Pai só do mesmo tipo, ativo e fora da própria conta: o servidor recusa o resto.
+  const contasPai = useMemo(() => list
+    .filter((p) => p.is_active !== false && p.tipo === form.tipo && p.codigo !== form.codigo && !p.codigo.startsWith(form.codigo + "."))
+    .map((p) => ({ code: p.codigo, label: p.descricao, sub: enumLabel(p.tipo) })), [list, form.tipo, form.codigo]);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [busy, setBusy] = useState(false);
-  // Conta em edição (null = nova) e o uso dela: em uso, só descrição e situação mudam.
+  // Conta em edição (null = nova) e o uso dela: em uso, só descrição, situação e conta pai mudam.
   const [editId, setEditId] = useState<number | null>(null);
   const [ativa, setAtiva] = useState(true);
   // Conta contábil ligada a cada conta gerencial (o plano contábil é a VCTB0200; o vínculo é feito lá).
@@ -43,6 +46,9 @@ export function Vfin0120Page(): JSX.Element {
   const [uso, setUso] = useState<UsoCadastroResumo | null>(null);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const travado = editId != null && (uso?.em_uso ?? true);
+  // Conta que só agrupa (o único uso são as filhas) corrige tipo e natureza:
+  // o servidor confere que as filhas já são do tipo novo.
+  const soAgrupa = travado && uso != null && uso.usos.length > 0 && uso.usos.every((u) => u.onde === "contas filhas");
 
   const reload = useCallback(async () => {
     setBusy(true);
@@ -54,7 +60,35 @@ export function Vfin0120Page(): JSX.Element {
 
   const setF = <K extends keyof PlanoContaDTO>(k: K, v: PlanoContaDTO[K]) => { setForm((p) => ({ ...p, [k]: v })); setFeedback(null); };
 
-  function novo() { setForm(EMPTY); setEditId(null); setAtiva(true); setUso(null); setConfirmarExclusao(false); setFeedback(null); }
+  // Conta nova sem pai: o código diz o grupo (4.1.07 → 4.1). Traz pai, tipo e
+  // natureza dele, senão a conta nasce solta com o tipo padrão da tela. Pai
+  // escolhido à mão não é trocado; só o vazio ou o que a própria tela sugeriu.
+  const paiSugerido = useRef<string | null>(null);
+  function mudarCodigo(codigo: string) {
+    setForm((p) => {
+      const prox = { ...p, codigo };
+      if (editId != null || (p.parent_code && p.parent_code !== paiSugerido.current)) return prox;
+      const i = codigo.trim().lastIndexOf(".");
+      const pai = i > 0 ? list.find((c) => c.codigo === codigo.trim().slice(0, i) && c.is_active !== false) : undefined;
+      if (!pai) return p.parent_code === paiSugerido.current ? { ...prox, parent_code: "" } : prox;
+      paiSugerido.current = pai.codigo;
+      return { ...prox, parent_code: pai.codigo, tipo: pai.tipo, natureza: pai.natureza };
+    });
+    setFeedback(null);
+  }
+
+  // Conta nova com o tipo trocado à mão: o pai de outro tipo não serve mais.
+  function mudarTipo(tipo: PlanoTipo) {
+    setForm((p) => {
+      const pai = editId == null ? list.find((c) => c.codigo === p.parent_code) : undefined;
+      if (!pai || pai.tipo === tipo) return { ...p, tipo };
+      if (paiSugerido.current === p.parent_code) paiSugerido.current = null;
+      return { ...p, tipo, parent_code: "" };
+    });
+    setFeedback(null);
+  }
+
+  function novo() { paiSugerido.current = null; setForm(EMPTY); setEditId(null); setAtiva(true); setUso(null); setConfirmarExclusao(false); setFeedback(null); }
 
   async function editar(c: PlanoConta) {
     setForm({ codigo: c.codigo, descricao: c.descricao, tipo: c.tipo, natureza: c.natureza, parent_code: c.parent_code ?? "", nivel: c.nivel });
@@ -75,7 +109,7 @@ export function Vfin0120Page(): JSX.Element {
         const nivel = form.codigo.split(".").length;
         await createPlanoConta({ ...form, nivel, parent_code });
         setFeedback({ type: "success", message: `Conta ${form.codigo} cadastrada.` });
-        setForm(EMPTY);
+        setForm(EMPTY); paiSugerido.current = null;
       }
       await reload();
     } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
@@ -130,24 +164,26 @@ export function Vfin0120Page(): JSX.Element {
         {feedback && <div className={`erp-feedback ${feedback.type}`}>{feedback.message}</div>}
         {editId != null && uso?.em_uso && (
           <div className="erp-feedback info">
-            Conta em uso em {textoDoUso(uso)}. Só a descrição e a situação podem mudar, e ela não pode ser excluída —
-            para outra classificação, cadastre uma conta nova e desative esta.
+            {soAgrupa
+              ? <>Conta agrupadora com {textoDoUso(uso)}. O código fica travado e ela não pode ser excluída; tipo e natureza podem ser corrigidos se todas as filhas já forem do tipo novo.</>
+              : <>Conta em uso em {textoDoUso(uso)}. Só a descrição, a situação e a conta pai podem mudar, e ela não pode ser excluída —
+            para outra classificação, cadastre uma conta nova e desative esta.</>}
           </div>
         )}
         {confirmarExclusao && <div className="erp-feedback error">Clique em "Confirmar exclusão" para excluir a conta {form.codigo}. Não há como desfazer.</div>}
         <div className="erp-fieldset"><div className="erp-fieldset-head">{editId != null ? `Alterando a conta ${form.codigo}` : "Dados"}</div><div className="erp-fieldset-body">
           
             <div className="erp-field erp-c2"><label className="erp-label erp-req">Código</label>
-              <input className="erp-input" value={form.codigo} placeholder="3.1.01" disabled={travado} onChange={(e) => setF("codigo", e.target.value)} /></div>
+              <input className="erp-input" value={form.codigo} placeholder="3.1.01" disabled={travado} onChange={(e) => mudarCodigo(e.target.value)} /></div>
             <div className="erp-field erp-c6"><label className="erp-label erp-req">Descrição</label>
               <input className="erp-input" value={form.descricao} onChange={(e) => setF("descricao", e.target.value)} /></div>
             <div className="erp-field erp-c2"><label className="erp-label">Conta pai</label>
-              <OpcoesLookup<string> value={form.parent_code || undefined} opcoes={contasPai} entityLabel="conta" placeholder="Nenhuma" disabled={travado} onChange={(c) => setF("parent_code", c ?? "")} /></div>
+              <OpcoesLookup<string> value={form.parent_code || undefined} opcoes={contasPai} entityLabel="conta" placeholder="Nenhuma" onChange={(c) => setF("parent_code", c ?? "")} /></div>
             <div className="erp-field erp-c2"><label className="erp-label">Tipo</label>
-              <select className="erp-input" value={form.tipo} disabled={travado} onChange={(e) => setF("tipo", e.target.value as PlanoTipo)}>
+              <select className="erp-input" value={form.tipo} disabled={travado && !soAgrupa} onChange={(e) => mudarTipo(e.target.value as PlanoTipo)}>
                 {TIPOS.map((t) => <option key={t} value={t}>{enumLabel(t)}</option>)}</select></div>
             <div className="erp-field erp-c2"><label className="erp-label">Natureza</label>
-              <select className="erp-input" value={form.natureza} disabled={travado} onChange={(e) => setF("natureza", e.target.value as PlanoNatureza)}>
+              <select className="erp-input" value={form.natureza} disabled={travado && !soAgrupa} onChange={(e) => setF("natureza", e.target.value as PlanoNatureza)}>
                 <option value="CREDITO">CRÉDITO</option><option value="DEBITO">DÉBITO</option></select></div>
             {editId != null && (<>
               <div className="erp-field erp-c2"><label className="erp-label">Situação</label>
