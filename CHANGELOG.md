@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## Correções
+- **Plano de Contas Gerencial**: a conta pai pode ser trocada mesmo em conta já usada. Só são aceitos pais ativos e do mesmo tipo, que não recebem lançamento. A conta nova sugere pai, tipo e natureza pelo código (4.1.07 → 4.1). O grupo cadastrado com o tipo errado pode ser corrigido quando todas as filhas já são do tipo certo.
+- **Beneficiamento**: o material de várias notas do mesmo cliente volta numa nota só, com o serviço cobrado uma vez e todas as notas de origem citadas. A remessa que já está na nota de outra não pode ser faturada de novo enquanto essa nota não for autorizada ou descartada.
+- **Nota fiscal**: os dados adicionais trazem o número da nota de origem e o pedido de compra do cliente, também na nota de beneficiamento sem serviço. A prévia em PDF mostra a nota de origem pelo número.
+
 ## [v1.19.35] — 2026-12-15
 
 ## Novidades
