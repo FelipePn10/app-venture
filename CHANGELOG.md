@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## Novidades
+- **Reforma Tributária 2027**: o sistema está pronto para o IBS e a CBS. Até 28/02/2027 as notas seguem com PIS/COFINS e mostram o IBS/CBS só como informação. A partir de 01/03/2027 o IBS/CBS é cobrado e o PIS/COFINS sai da nota.
+- **Prontidão para a reforma (VFIS0670)**: mostra o que falta na empresa, como contas contábeis, classificação dos CFOPs e alíquotas do ano.
+- **Nota de crédito e nota de débito (VFIS0200)**: ajustam o valor de uma nota já emitida, abatendo do título e entrando na apuração.
+- **Simples Nacional**: as notas do Simples levam o grupo próprio do IBS/CBS, e é possível optar pelo regime regular.
+- **Venda ao governo e crédito presumido de resíduos**: tratados na nota e na apuração.
+- **Prévia da NF-e**: mostra o IBS/CBS de cada item e avisa quando uma remessa, transferência ou bonificação ainda não tem a classificação cadastrada.
+
+## Correções
+- **Entrada de nota**: a entrada manual e por XML trazem o IBS/CBS no total, no crédito e na duplicata. O custo do estoque não inclui o imposto recuperável.
+- **Apuração**: é refeita depois de nota de crédito, entrada ou cancelamento, sem somar o crédito duas vezes.
+
 ## [v1.19.37] — 2026-12-22
 
 ## Correções
