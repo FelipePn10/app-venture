@@ -97,6 +97,8 @@ export interface FiscalExit {
   serie: string;
   status: string;
   valor_total: number;
+  /** vNFTot: total + IBS/CBS por fora (só notas de 01/03/2027 em diante). */
+  valor_total_com_tributos?: number;
   cnpj_destinatario: string;
   razao_social_destinatario: string;
   data_emissao: string;
@@ -137,6 +139,7 @@ export function parseExit(raw: unknown): FiscalExit {
     serie: parseStr(o, 'serie', 'Serie'),
     status: parseStr(o, 'status', 'Status'),
     valor_total: parseNum(o, 'valor_total', 'ValorTotal'),
+    valor_total_com_tributos: o['valor_total_com_tributos'] == null ? undefined : parseNum(o, 'valor_total_com_tributos'),
     cnpj_destinatario: parseStr(o, 'cnpj_destinatario', 'CnpjDestinatario'),
     razao_social_destinatario: parseStr(o, 'razao_social_destinatario', 'RazaoSocialDestinatario'),
     data_emissao: parseStr(o, 'data_emissao', 'DataEmissao'),
@@ -691,6 +694,9 @@ export interface FiscalEntry {
   razao_social_emitente: string;
   data_entrada: string;
   data_emissao?: string;
+  valor_ibs: number;
+  valor_cbs: number;
+  valor_is: number;
 }
 
 function parseEntry(raw: unknown): FiscalEntry {
@@ -705,6 +711,9 @@ function parseEntry(raw: unknown): FiscalEntry {
     razao_social_emitente: parseStr(o, 'razao_social_emitente', 'RazaoSocialEmitente'),
     data_entrada: parseStr(o, 'data_entrada', 'DataEntrada'),
     data_emissao: parseStr(o, 'data_emissao', 'DataEmissao'),
+    valor_ibs: parseNum(o, 'valor_ibs'),
+    valor_cbs: parseNum(o, 'valor_cbs'),
+    valor_is: parseNum(o, 'valor_is'),
   };
 }
 
@@ -865,4 +874,33 @@ export function rotuloDaNota(nota: { numero_nf?: number; serie?: string }, semNu
 /** Inutiliza uma faixa de numeração da NF-e de saída na SEFAZ. Não se desfaz. */
 export async function inutilizarNumeracao(dto: { serie: number; numero_inicial: number; numero_final: number; justificativa: string }): Promise<void> {
   await httpClient.post('/api/fiscal/inutilizacao', dto);
+}
+
+/**
+ * Nota de crédito (desconto concedido depois da venda) ou de débito (multa e
+ * juros) sobre uma NF-e de venda autorizada de 2027 em diante. Sai em
+ * rascunho, com só o IBS/CBS, e é transmitida pela listagem como as demais.
+ */
+export type TipoNotaAjuste = 'CREDITO' | 'DEBITO';
+export interface NotaAjusteDTO {
+  tipo: TipoNotaAjuste;
+  /** tpNFCredito/tpNFDebito: crédito 01, 03, 04, 06; débito 04. */
+  codigo: string;
+  /** Crédito 01: data em que a multa/os juros foram pagos (AAAA-MM-DD). */
+  data_fato?: string;
+  motivo: string;
+  itens: { fiscal_exit_item_id: number; valor: string }[];
+}
+/** Linhas da NF-e gravada (para escolher o que a nota de ajuste corrige). */
+export interface LinhaDaNota { id: number; sequence: number; descricao: string; quantidade: number; valor_total: number; }
+export async function linhasDaNota(id: number): Promise<LinhaDaNota[]> {
+  const { data } = await httpClient.get(`${BASE}/exits/${id}`);
+  return unwrapArray(unwrapObject(data)['itens']).map(unwrapObject).map((i) => ({
+    id: parseNum(i, 'id'), sequence: parseNum(i, 'sequence'), descricao: parseStr(i, 'description') || `Item ${parseStr(i, 'item_code')}`,
+    quantidade: parseNum(i, 'quantity'), valor_total: parseNum(i, 'total_price'),
+  }));
+}
+export async function criarNotaDeAjuste(vendaId: number, dto: NotaAjusteDTO): Promise<FiscalExit> {
+  const { data } = await httpClient.post(`${BASE}/exits/${vendaId}/nota-ajuste`, dto);
+  return parseExit(data);
 }

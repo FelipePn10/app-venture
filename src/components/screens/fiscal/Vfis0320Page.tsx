@@ -278,7 +278,7 @@ export function Vfis0320Page(): JSX.Element {
           <div className="erp-field erp-c12"><p className="erp-note" style={{ margin: 0 }}>
             Redução, substituição e diferimento de ICMS ficam aqui, na regra — é a única que a nota usa.
             Ordem de precedência: a regra desta tela vence; sem regra, valem as <strong>Tabelas Tributárias (VFIS0110)</strong> — ICMS
-            interno da UF, interestadual e IPI/PIS/COFINS do NCM —; e, por último, a alíquota da Configuração Fiscal (VFIS0100).
+            interno da UF, interestadual e IPI do NCM (PIS/COFINS só nas notas até 28/02/2027) —; e, por último, a alíquota da Configuração Fiscal (VFIS0100).
             Para conferir qual regra vale numa venda, use o <strong>Simulador de Tributação (VFIS0325)</strong>.
           </p></div>
           <div className="erp-field erp-c12">

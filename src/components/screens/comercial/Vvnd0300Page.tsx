@@ -1,4 +1,5 @@
 import { PrintButton } from "@/components/ui/PrintButton";
+import { IbsCbsDaVenda } from "@/components/fiscal/IbsCbsDaVenda";
 import { imprimirProposta } from "@/services/impressaoService";
 import { Vvnd0310Page } from "./Vvnd0310Page";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -831,6 +832,8 @@ export function Vvnd0300Page(): JSX.Element {
                         </div>
                       </div>
                     )}
+                    {selected && !isConverted && !selected.cancel_reason && <IbsCbsDaVenda customerCode={selected.customer_code} linhas={items}
+                      entrega={selected.delivery_date} frete={selected.freight_value} desconto={selected.discount_value} />}
 
                     <div className="erp-fieldset">
                       <div className="erp-fieldset-head">Identificação</div>

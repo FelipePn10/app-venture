@@ -1,4 +1,5 @@
 import { pendenciasDoDia, repetirPedido, simularPromessa } from "@/services/gestaoService";
+import { IbsCbsDaVenda } from "@/components/fiscal/IbsCbsDaVenda";
 import { PrintButton } from "@/components/ui/PrintButton";
 import { imprimirPedidoVenda } from "@/services/impressaoService";
 import { FINALIDADES_COMPRA } from "@/services/customerService";
@@ -245,7 +246,11 @@ export function Vvnd0200Page(): JSX.Element {
 
   const confirmar = (code?: number) => { if (code) void run(async () => {
     await changeSalesOrderStatus(code, "P"); await refreshSelected(code);
-    setFeedback({ type: "info", message: "Confirmado (→P). O backend rodou crédito/reserva/demanda — verifique se o pedido ficou bloqueado." });
+    // A confirmação roda a análise de crédito: diz logo se o pedido ficou bloqueado.
+    const confirmado = await getSalesOrder(code);
+    setFeedback(confirmado.is_blocked
+      ? { type: "error", message: `Pedido ${code} confirmado, mas ficou bloqueado (crédito ou bloqueio manual). Libere-o antes de faturar.` }
+      : { type: "success", message: `Pedido ${code} confirmado: crédito aprovado; o que há em estoque foi reservado e o que falta foi para o planejamento.` });
   }); };
   const cancelar = (code?: number) => { if (code) void run(async () => {
     if (!cancelReason.trim()) { setFeedback({ type: "error", message: "Informe o motivo do cancelamento." }); return; }
@@ -602,6 +607,8 @@ export function Vvnd0200Page(): JSX.Element {
                         <div className="erp-field erp-c3"><label className="erp-label">Total líquido</label><input className="erp-input strong num" value={money(selected.total_net)} readOnly /></div>
                       </div>
                     </div>
+                    {selected.status !== "CANCELLED" && <IbsCbsDaVenda salesOrderCode={selected.code} linhas={items} entrega={selected.delivery_date}
+                      frete={selected.freight_value} desconto={selected.discount_value} />}
                   </>
                 )}
 

@@ -118,7 +118,7 @@ export function Vfis0350Page(): JSX.Element {
 
         <div className="erp-fieldset"><div className="erp-fieldset-head">Impostos da nota</div><div className="erp-fieldset-body">
             <div className="erp-field erp-c12" id="classificacao-impostos-origem"><small className="erp-hint">
-              As alíquotas não ficam na classificação. Na nota, o <strong>IPI</strong> e as exceções de <strong>PIS/COFINS</strong> (monofásico, alíquota zero, suspensão) vêm do NCM na tabela tributária (VFIS0110); o <strong>ICMS</strong>, a redução, a ST e o diferimento vêm da UF e da regra de ICMS/IPI (VFIS0320); o PIS/COFINS normal, do regime da empresa. O pedido de compra sugere o mesmo IPI da tabela.
+              As alíquotas não ficam na classificação. Na nota, o <strong>IPI</strong> e, nas notas até 28/02/2027, as exceções de <strong>PIS/COFINS</strong> (monofásico, alíquota zero, suspensão) vêm do NCM na tabela tributária (VFIS0110); o <strong>ICMS</strong>, a redução, a ST e o diferimento vêm da UF e da regra de ICMS/IPI (VFIS0320); o PIS/COFINS normal, do regime da empresa. O pedido de compra sugere o mesmo IPI da tabela.
             </small></div>
             <div className="erp-field erp-c3"><label className="erp-label">IPI do NCM (VFIS0110)</label>
               <input className="erp-input num" id="classificacao-ipi-tabela" readOnly value={ipiDoNcm(form.ncm) ?? ""} placeholder={form.ncm ? "NCM fora da tabela" : "informe o NCM"} /></div>

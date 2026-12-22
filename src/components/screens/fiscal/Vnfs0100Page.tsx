@@ -1,3 +1,4 @@
+import { cobrancaIniciada } from "@/utils/reforma2027";
 import { useState, useEffect, useCallback } from "react";
 import { pedirTexto } from "@/components/ui/dialogos";
 import { type NfseDTO, type XmlDaNFSe, listNfse, createNfse, authorizeNfse, cancelNfse, getNfseXml } from "@/services/nfseService";
@@ -87,8 +88,8 @@ export function Vnfs0100Page(): JSX.Element {
     setBusy(true); setFeedback(null);
     try {
       const r = await createNfse({ ...form, customer_code: tomadorCode, data_vencimento: form.data_vencimento || undefined });
-      // 2027 em diante o IBS/CBS (cobrado por fora) soma no título (QA-095).
-      const de2027 = (form.data_emissao || "").slice(0, 4) >= "2027";
+      // Com a cobrança iniciada (01/03/2027) o IBS/CBS (por fora) soma no título (QA-095).
+      const de2027 = cobrancaIniciada(form.data_emissao);
       const titulo = tomadorCode
         ? ` Ao autorizar, o título a receber é gerado pelo valor líquido${de2027 ? " mais o IBS/CBS cobrado por fora" : ""}.`
         : " Sem cliente do cadastro, a nota não gera título a receber.";

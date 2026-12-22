@@ -1,4 +1,5 @@
 import { IbptPanel } from "./IbptPanel";
+import { semPisCofins } from "@/utils/reforma2027";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { useAuthStore } from "@/store/authStore";
 import { confirmar } from "@/components/ui/dialogos";
@@ -117,6 +118,9 @@ export function Vfis0110Page(): JSX.Element {
   const [tab, setTab] = useState<Tab>("ncm");
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [busy, setBusy] = useState(false);
+  // PIS/COFINS acabam em 01/03/2027: os campos ficam recolhidos e abrem sob pedido.
+  const [verPisCofins, setVerPisCofins] = useState(false);
+  const mostraPisCofins = !semPisCofins() || verPisCofins;
 
   const [ncms, setNcms] = useState<NcmTaxTable[]>([]);
   const [internos, setInternos] = useState<IcmsInterno[]>([]);
@@ -226,7 +230,7 @@ export function Vfis0110Page(): JSX.Element {
   }
 
   const rotuloDaAba: Record<Tab, string> = {
-    ncm: "NCM — IPI, PIS e COFINS",
+    ncm: "NCM — IPI (e PIS/COFINS até 02/2027)",
     interno: "ICMS Interno por UF",
     interestadual: "ICMS Interestadual",
     ibpt: "IBPT (carga aproximada)",
@@ -321,41 +325,50 @@ export function Vfis0110Page(): JSX.Element {
                         onChange={(v) => setNcmForm((p) => ({ ...p, aliq_ipi: v }))} />
                     </div>
                     <div className="erp-field erp-c2">
-                      <CampoPercentual label="Alíquota PIS" valor={ncmForm.aliq_pis}
-                        onChange={(v) => setNcmForm((p) => ({ ...p, aliq_pis: v }))}
-                        hint="Cumulativo 0,65% · não cumulativo 1,65%" />
-                    </div>
-                    <div className="erp-field erp-c2">
-                      <CampoPercentual label="Alíquota COFINS" valor={ncmForm.aliq_cofins}
-                        onChange={(v) => setNcmForm((p) => ({ ...p, aliq_cofins: v }))}
-                        hint="Cumulativo 3,00% · não cumulativo 7,60%" />
-                    </div>
-                    <div className="erp-field erp-c2">
                       <label className="erp-label">CST IPI</label>
                       <input className="erp-input" value={ncmForm.cst_ipi} maxLength={2}
                         onChange={(e) => setNcmForm((p) => ({ ...p, cst_ipi: somenteDigitos(e.target.value, 2) }))} />
                       <span className="erp-hint">50 saída tributada · 51 isenta · 53 suspensão</span>
                     </div>
                     <div className="erp-field erp-c3">
-                      <label className="erp-label">IPI a partir de 2027</label>
+                      <label className="erp-label">IPI a partir de 01/03/2027</label>
                       <div className="erp-toggle-row"><label className="erp-toggle"><input type="checkbox" checked={!!ncmForm.ipi_mantido_zfm}
                         onChange={(e) => setNcmForm((p) => ({ ...p, ipi_mantido_zfm: e.target.checked }))} /><div className="erp-toggle-track" /><div className="erp-toggle-thumb" /></label>
                         <span className="erp-toggle-label">{ncmForm.ipi_mantido_zfm ? "Mantido (Zona Franca)" : "Zerado"}</span></div>
-                      <span className="erp-hint">Em 2027 o IPI fica zero, salvo os produtos da lista da Zona Franca de Manaus. Notas de 2026 não mudam.</span>
+                      <span className="erp-hint">A partir de 01/03/2027 o IPI fica zero, salvo os produtos da lista da Zona Franca de Manaus (marque "Mantido"). Notas até 28/02/2027 não mudam.</span>
+                    </div>
+
+                    {!mostraPisCofins && (
+                      <div className="erp-field erp-c12">
+                        <button type="button" className="erp-btn erp-btn-sm" onClick={() => setVerPisCofins(true)}>Mostrar PIS e COFINS (até 28/02/2027)</button>
+                        <span className="erp-hint">O PIS e a COFINS não existem mais a partir de 01/03/2027 (substituídos pela CBS); os valores ficam para as notas até 28/02/2027 e as devoluções delas.</span>
+                      </div>
+                    )}
+                    {mostraPisCofins && (<>
+                    <div className="erp-field erp-c2">
+                      <CampoPercentual label="Alíquota PIS (até 02/2027)" valor={ncmForm.aliq_pis}
+                        onChange={(v) => setNcmForm((p) => ({ ...p, aliq_pis: v }))}
+                        hint="Cumulativo 0,65% · não cumulativo 1,65%" />
                     </div>
                     <div className="erp-field erp-c2">
-                      <label className="erp-label">CST PIS</label>
+                      <CampoPercentual label="Alíquota COFINS (até 02/2027)" valor={ncmForm.aliq_cofins}
+                        onChange={(v) => setNcmForm((p) => ({ ...p, aliq_cofins: v }))}
+                        hint="Cumulativo 3,00% · não cumulativo 7,60%" />
+                    </div>
+                    <div className="erp-field erp-c2">
+                      <label className="erp-label">CST PIS (até 02/2027)</label>
                       <input className="erp-input" value={ncmForm.cst_pis} maxLength={2}
                         onChange={(e) => setNcmForm((p) => ({ ...p, cst_pis: somenteDigitos(e.target.value, 2) }))} />
                       <span className="erp-hint">01 tributado · 06 alíquota zero · 07 isento</span>
                     </div>
                     <div className="erp-field erp-c2">
-                      <label className="erp-label">CST COFINS</label>
+                      <label className="erp-label">CST COFINS (até 02/2027)</label>
                       <input className="erp-input" value={ncmForm.cst_cofins} maxLength={2}
                         onChange={(e) => setNcmForm((p) => ({ ...p, cst_cofins: somenteDigitos(e.target.value, 2) }))} />
                       <span className="erp-hint">Acompanha o CST do PIS</span>
                     </div>
 
+                    </>)}
                     <div className="erp-field erp-c12" style={{ flexDirection: "row", gap: 8 }}>
                       <button className="erp-btn erp-btn-primary" onClick={() => void saveNcm()} disabled={busy || !podeEditar} title={podeEditar ? undefined : SO_ADMIN}>
                         {ncmForm.ncm && ncms.some((n) => n.ncm === ncmForm.ncm) ? "Salvar alteração" : "Cadastrar NCM"}
@@ -387,15 +400,15 @@ export function Vfis0110Page(): JSX.Element {
                         <thead>
                           <tr>
                             <th>NCM</th><th>Descrição</th>
-                            <th className="num">IPI</th><th className="num">PIS</th><th className="num">COFINS</th>
-                            <th>CST IPI/PIS/COFINS</th><th style={{ width: 160 }}>Ações</th>
+                            <th className="num">IPI</th>{mostraPisCofins && <><th className="num">PIS (até 02/2027)</th><th className="num">COFINS (até 02/2027)</th></>}
+                            <th>{mostraPisCofins ? "CST IPI/PIS/COFINS" : "CST IPI"}</th><th style={{ width: 160 }}>Ações</th>
                           </tr>
                         </thead>
                         <tbody>
                           {ncmsFiltrados.length === 0 && (
-                            <tr><td colSpan={7} className="erp-grid-empty">
+                            <tr><td colSpan={mostraPisCofins ? 7 : 5} className="erp-grid-empty">
                               {ncms.length === 0
-                                ? "Nenhum NCM cadastrado. Sem tributação por NCM, a nota sai sem IPI, PIS e COFINS."
+                                ? "Nenhum NCM cadastrado. Sem tributação por NCM, a nota sai sem IPI (e, nas notas até 28/02/2027, sem PIS e COFINS)."
                                 : "Nenhum NCM corresponde à busca."}
                             </td></tr>
                           )}
@@ -403,10 +416,10 @@ export function Vfis0110Page(): JSX.Element {
                             <tr key={n.ncm}>
                               <td style={{ fontWeight: 600 }}>{ncmComMascara(n.ncm)}</td>
                               <td>{n.description || "—"}</td>
-                              <td className="num">{pct(n.aliq_ipi)}%</td>
-                              <td className="num">{pct(n.aliq_pis)}%</td>
-                              <td className="num">{pct(n.aliq_cofins)}%</td>
-                              <td>{n.cst_ipi}/{n.cst_pis}/{n.cst_cofins}</td>
+                              <td className="num">{pct(n.aliq_ipi)}%{n.ipi_mantido_zfm && <span className="erp-badge erp-badge-blue" style={{ marginLeft: 4 }} title="IPI mantido a partir de 01/03/2027: produto da Zona Franca de Manaus">ZFM</span>}</td>
+                              {mostraPisCofins && <><td className="num">{pct(n.aliq_pis)}%</td>
+                              <td className="num">{pct(n.aliq_cofins)}%</td></>}
+                              <td>{mostraPisCofins ? `${n.cst_ipi}/${n.cst_pis}/${n.cst_cofins}` : n.cst_ipi}</td>
                               <td style={{ display: "flex", gap: 6 }}>
                                 <button className="erp-btn erp-btn-sm" onClick={() => editarNcm(n)} disabled={busy || !podeEditar} title={podeEditar ? undefined : SO_ADMIN}>Alterar</button>
                                 <button className="erp-btn erp-btn-sm erp-btn-danger" onClick={() => void removeNcm(n.ncm)} disabled={busy || !podeEditar} title={podeEditar ? undefined : SO_ADMIN}>Desativar</button>

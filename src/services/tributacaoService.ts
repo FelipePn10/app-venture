@@ -21,6 +21,8 @@ export interface SimulacaoInput {
   cfop?: string;
   valor_frete?: number;
   valor_desconto?: number;
+  /** Data prevista do faturamento (AAAA-MM-DD); vazia = hoje. */
+  data_fato_gerador?: string;
   itens: SimulacaoItemInput[];
 }
 
@@ -76,8 +78,13 @@ export interface SimulacaoResultado {
     base_icms: number; valor_icms: number; valor_icms_diferido: number; base_icms_st: number; valor_icms_st: number;
     valor_ipi: number; valor_pis: number; valor_cofins: number; valor_difal: number; valor_fcp_uf_dest: number;
     icms_valor_desonerado?: number;
+    base_ibs_cbs?: number; valor_ibs?: number; valor_cbs?: number;
   };
   valor_total_nota: number;
+  /** Data que decidiu a lei, como o IBS/CBS entra no preço e o que o cliente paga (2027: nota + IBS + CBS). */
+  data_fato_gerador?: string;
+  cobranca_ibs_cbs?: 'POR_FORA' | 'EMBUTIDO';
+  valor_total_cobrado?: number;
   pendencias: { nivel: 'IMPEDE' | 'ATENCAO'; mensagem: string }[];
 }
 

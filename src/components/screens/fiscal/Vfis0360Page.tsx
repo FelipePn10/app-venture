@@ -23,7 +23,7 @@ const FLAGS: Array<{ campo: "movimenta_estoque" | "gera_financeiro" | "credita_i
   { campo: "gera_financeiro", rotulo: "Gera contas a pagar", ajuda: "Desmarque para bonificação, remessa, comodato, conserto." },
   { campo: "credita_icms", rotulo: "Credita ICMS", ajuda: "Desmarcado, o ICMS vai para o custo do item." },
   { campo: "credita_ipi", rotulo: "Credita IPI", ajuda: "Desmarcado (uso e consumo, ativo), o IPI vai para o custo." },
-  { campo: "credita_pis_cofins", rotulo: "Credita PIS/COFINS", ajuda: "Regime não cumulativo; desmarcado, vão para o custo." },
+  { campo: "credita_pis_cofins", rotulo: "Credita PIS/COFINS (até 02/2027)", ajuda: "Regime não cumulativo; desmarcado, vão para o custo. Vale só para notas até 28/02/2027: a partir de 01/03/2027 não há PIS/COFINS, e o crédito de IBS/CBS pago é automático." },
 ];
 /** Natureza (CFOP de entrada) que não admite crédito: uso e consumo e ativo imobilizado. */
 const semCreditoDe = (natureza: string): { icms: boolean; ipi: boolean; motivo: string } | null => {

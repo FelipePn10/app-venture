@@ -138,8 +138,8 @@ export function FaturarPedidoPanel({ onCriada, onFeedback }: Props): JSX.Element
               <small>{previa.customer_document} {previa.customer_city ? `· ${previa.customer_city}/${previa.customer_uf}` : ""} {previa.endereco_completo ? "" : "· endereço incompleto"}</small></div>
             <div className="erp-metric"><div className="erp-metric-label">Representante / comissão</div>
               <div className="erp-metric-value" style={{ fontSize: 14 }}>{previa.comissoes.length
-                ? previa.comissoes.map((c) => `${c.representative_name || c.representative_code} ${c.commission_pct}%`).join(" · ")
-                : previa.representative_code ? `${previa.representative_name || previa.representative_code} ${previa.commission_pct}%` : "—"}</div>
+                ? previa.comissoes.map((c) => `${c.representative_name || c.representative_code} ${c.commission_pct.toLocaleString("pt-BR")}%`).join(" · ")
+                : previa.representative_code ? `${previa.representative_name || previa.representative_code} ${(previa.commission_pct ?? 0).toLocaleString("pt-BR")}%` : "—"}</div>
               <small>A comissão é lançada pela nota autorizada, no regime configurado.</small></div>
             <div className="erp-metric"><div className="erp-metric-label">Condição de pagamento</div><div className="erp-metric-value" style={{ fontSize: 14 }}>{previa.payment_term_descricao || (previa.payment_term_code ? `#${previa.payment_term_code}` : "à vista / cadastro do cliente")}</div></div>
             <div className="erp-metric"><div className="erp-metric-label">Pendente de faturar</div><div className="erp-metric-value">R$ {money(totalPedidoPendente)}</div></div>

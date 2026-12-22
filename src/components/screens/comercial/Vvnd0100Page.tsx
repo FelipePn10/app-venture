@@ -180,8 +180,8 @@ export function Vvnd0100Page(): JSX.Element {
               <div className="erp-fieldset-body">
                 <div className="erp-field erp-c3"><label className="erp-label">Prazo mínimo de entrega (dias)</label><input className="erp-input num" type="number" min={0} value={form.minimum_delivery_days ?? 0} onChange={(e) => set("minimum_delivery_days", Number(e.target.value))} /></div>
                 <div className="erp-field erp-c3"><label className="erp-label">Atraso financeiro tolerado (dias)</label><input className="erp-input num" type="number" min={0} value={form.financial_delay_days ?? 0} onChange={(e) => set("financial_delay_days", Number(e.target.value))} /></div>
-                <div className="erp-field erp-c3"><label className="erp-label">PIS %</label><input className="erp-input num" type="number" step="0.01" min={0} value={form.pis_percentage ?? 0} onChange={(e) => set("pis_percentage", Number(e.target.value))} /></div>
-                <div className="erp-field erp-c3"><label className="erp-label">COFINS %</label><input className="erp-input num" type="number" step="0.01" min={0} value={form.cofins_percentage ?? 0} onChange={(e) => set("cofins_percentage", Number(e.target.value))} /></div>
+                <div className="erp-field erp-c3"><label className="erp-label" title="O PIS deixa de existir em 01/03/2027">PIS % (até 02/2027)</label><input className="erp-input num" type="number" step="0.01" min={0} value={form.pis_percentage ?? 0} onChange={(e) => set("pis_percentage", Number(e.target.value))} /></div>
+                <div className="erp-field erp-c3"><label className="erp-label" title="A COFINS deixa de existir em 01/03/2027">COFINS % (até 02/2027)</label><input className="erp-input num" type="number" step="0.01" min={0} value={form.cofins_percentage ?? 0} onChange={(e) => set("cofins_percentage", Number(e.target.value))} /></div>
               </div>
             </div>
           </div>
