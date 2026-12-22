@@ -77,6 +77,7 @@
     "audit:grade": "node scripts/audit-grade.mjs",
     "test:treino-banner": "node scripts/test-treino-banner.mjs",
     "test:leitor-folha": "node scripts/test-leitor-folha.mjs",
+    "test:valor-digitado": "node scripts/test-valor-digitado.mjs",
     "test:jornada": "node scripts/test-jornada.mjs"
   },
   "dependencies": {

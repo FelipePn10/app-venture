@@ -1,5 +1,5 @@
 import { searchErpScreens, normalizeScreenSearch } from '../src/utils/screenSearch.ts';
-import { ERP_SCREENS } from '../src/types/erpScreen.ts';
+import { ERP_SCREENS, screensForRole } from '../src/types/erpScreen.ts';
 
 const screens = [
   { code: 'VITM0100', title: 'Cadastro de Itens', description: 'Cadastro completo do produto', module: 'engenharia' },
@@ -63,3 +63,9 @@ const tolerancias = searchErpScreens(ERP_SCREENS, 'tolerâncias de pedido de com
 if (tolerancias.filter((c) => c === 'VPCT0100').length !== 1) throw new Error(`Tolerâncias apareceu duplicada: ${tolerancias.join(', ')}`);
 
 console.log('Ranking da busca de telas validado.');
+
+// QA-118: perfil só de RH com a ficha do funcionário marcada vê a VFUN0100 (o
+// servidor libera a ficha pelo RH; a lista de funcionários é leitura de referência).
+const soRH = screensForRole(ERP_SCREENS, 'USER', { restrito: true, permissoes: [{ modulo: 'rh', acao: 'LER' }], telas: ['VFUN0100'] }).map((s) => s.code);
+if (!soRH.includes('VFUN0100')) throw new Error('RH + VFUN0100: a ficha do funcionário sumiu do menu');
+if (soRH.includes('VFUN0200') || soRH.includes('VITM0100')) throw new Error(`RH + VFUN0100 viu telas não escolhidas: ${soRH.join(', ')}`);

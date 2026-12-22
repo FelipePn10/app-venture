@@ -158,6 +158,10 @@ export function screensForRole(screens: ErpScreen[], role?: string, acesso?: Ace
   return screens.filter((screen) => {
     if (ROTINAS_PESSOAIS.includes(screen.code)) return true;
     const m = permissaoDa(screen);
+    // A tela que limita outro módulo (a ficha do funcionário, pelo RH) aparece
+    // a quem consulta esse módulo e a escolheu, mesmo sem o módulo do menu.
+    const l = TELA_LIMITA[screen.code];
+    if (l && telas.has(screen.code) && consulta.has(l)) return true;
     return consulta.has(m) && (!limitados.has(m) || telas.has(screen.code));
   });
 }

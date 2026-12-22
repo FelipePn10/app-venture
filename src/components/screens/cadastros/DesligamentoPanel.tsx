@@ -47,12 +47,22 @@ export function DesligamentoPanel({ funcionario, onConcluido }: { funcionario: E
   };
   const restantes = pend?.reduce((s, p) => s + p.count, 0) ?? 0;
   const transferiveis = pend?.some((p) => !p.return_only) ?? false;
-  const concluir = () => {
+  const concluir = async () => {
     if (!data || !motivo) { setFeedback({ type: "error", message: "Informe a data e o motivo do desligamento." }); return; }
     if (restantes > 0 && !mesmoAssim) { setFeedback({ type: "error", message: `Ainda há ${restantes} pendência(s) com ${funcionario.name}. Passe-as agora ou marque "Concluir mesmo assim": elas ficam na lista de pendências de quem saiu para o RH resolver depois.` }); return; }
+    // Data futura: a pessoa segue trabalhando e o login só trava no dia.
+    const futuro = data > hojeLocal();
+    const quando = futuro ? `em ${data.split("-").reverse().join("/")}` : "agora";
+    const ok = await confirmar({
+      titulo: "Concluir desligamento", assunto: `${funcionario.code} — ${funcionario.name}`, rotulo: "Concluir", tom: "perigo",
+      mensagem: `${funcionario.name} sai dos ativos e o login ligado a ele é bloqueado nesta empresa ${quando}.`,
+    });
+    if (!ok) return;
     setBusy(true); setFeedback(null);
     updateEmployee({ ...funcionario, termination_date: data, termination_reason: motivo, termination_notes: obs.trim() || undefined })
-      .then(() => onConcluido(`Desligamento de ${funcionario.name} concluído: saiu dos ativos e o login ligado a ele foi bloqueado nesta empresa.`))
+      .then(() => onConcluido(futuro
+        ? `Desligamento de ${funcionario.name} agendado para ${data.split("-").reverse().join("/")}: até lá continua ativo; no dia, o login ligado a ele é bloqueado nesta empresa.`
+        : `Desligamento de ${funcionario.name} concluído: saiu dos ativos e o login ligado a ele foi bloqueado nesta empresa.`))
       .catch((e) => { setFeedback({ type: "error", message: errMessage(e) }); setBusy(false); });
   };
   const desfazer = async () => {
@@ -116,7 +126,7 @@ export function DesligamentoPanel({ funcionario, onConcluido }: { funcionario: E
           <input id="dl-obs" className="erp-input" value={obs} onChange={(e) => setObs(e.target.value)} /></div>
         {restantes > 0 && <label className="erp-check erp-c12"><input type="checkbox" checked={mesmoAssim} onChange={(e) => setMesmoAssim(e.target.checked)} /> Concluir mesmo assim: as {restantes} pendência(s) ficam na lista de quem saiu, para passar depois</label>}
         <div className="erp-field erp-c12" style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-          <button className="erp-btn erp-btn-danger" disabled={busy} onClick={concluir}>Concluir desligamento</button>
+          <button className="erp-btn erp-btn-danger" disabled={busy} onClick={() => void concluir()}>Concluir desligamento</button>
           <span className="erp-hint">Com a data já ocorrida, o funcionário sai dos ativos e o login ligado a ele deixa de entrar nesta empresa (as outras empresas do usuário não mudam).</span>
         </div>
       </>)}

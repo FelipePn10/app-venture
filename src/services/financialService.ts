@@ -570,6 +570,7 @@ export async function listPlanoContasCadastro(): Promise<PlanoConta[]> {
 }
 export interface UpdatePlanoContaDTO {
   codigo: string; descricao: string; tipo: PlanoTipo; natureza: PlanoNatureza;
+  /** Ausente mantém o pai; "" tira. */
   parent_code?: string; is_active?: boolean;
   /** Nulo mantém. */
   exige_centro_custo?: boolean;

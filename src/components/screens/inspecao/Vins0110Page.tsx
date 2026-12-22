@@ -71,7 +71,8 @@ export function Vins0110Page(): JSX.Element {
     try {
       if (aba === "procedimentos") setProcs(await listarProcedimentosAmostragem());
       if (aba === "severidade") {
-        const item = inteiro(filtroItem) ?? 0;
+        // Código comercial como digitado (pode ser alfanumérico); o servidor traduz.
+        const item = filtroItem.trim();
         const [e, ev] = await Promise.all([estadosAmostragem(item), eventosAmostragem(item)]);
         setEstados(e); setEventos(ev);
         if (procs.length === 0) setProcs(await listarProcedimentosAmostragem());
@@ -303,7 +304,7 @@ export function Vins0110Page(): JSX.Element {
               <>
                 <div className="erp-fieldset"><div className="erp-fieldset-head">Filtro</div><div className="erp-fieldset-body">
                   <div className="erp-field erp-c3"><label className="erp-label">Item</label>
-                    <input className="erp-input" inputMode="numeric" placeholder="todos" value={filtroItem} onChange={(e) => setFiltroItem(e.target.value)} /></div>
+                    <input className="erp-input" placeholder="todos" value={filtroItem} onChange={(e) => setFiltroItem(e.target.value)} /></div>
                   <div className="erp-field erp-c2"><label className="erp-label">&nbsp;</label>
                     <button className="erp-btn" onClick={() => void recarregar()} disabled={busy}>Consultar</button></div>
                 </div></div>
