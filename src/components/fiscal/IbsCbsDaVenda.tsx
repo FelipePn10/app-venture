@@ -8,6 +8,8 @@ export interface LinhaDaVenda {
   item_code: string;
   requested_qty: number;
   cancelled_qty?: number;
+  /** Já faturada em NF-e anterior (pedido): não entra de novo na estimativa. */
+  attended_qty?: number;
   unit_price: number;
   total_net?: number;
   delivery_date?: string;
@@ -27,7 +29,7 @@ export function IbsCbsDaVenda({ customerCode, salesOrderCode, linhas, entrega, f
 }): JSX.Element | null {
   const data = dataPrevista(linhas, entrega);
   const itens = useMemo(() => linhas.flatMap((l) => {
-    const qtd = (l.requested_qty ?? 0) - (l.cancelled_qty ?? 0);
+    const qtd = (l.requested_qty ?? 0) - (l.cancelled_qty ?? 0) - (l.attended_qty ?? 0);
     if (!l.item_code || qtd <= 0 || !l.requested_qty) return [];
     const unit = l.total_net != null ? l.total_net / l.requested_qty : l.unit_price;
     return [{ item_code: l.item_code, quantidade: qtd, valor_unitario: Number(unit.toFixed(6)) }];
