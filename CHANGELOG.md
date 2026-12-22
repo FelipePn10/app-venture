@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.38] — 2026-12-22
+
 ## Novidades
 - **Reforma Tributária 2027**: o sistema está pronto para o IBS e a CBS. Até 28/02/2027 as notas seguem com PIS/COFINS e mostram o IBS/CBS só como informação. A partir de 01/03/2027 o IBS/CBS é cobrado e o PIS/COFINS sai da nota.
 - **Prontidão para a reforma (VFIS0670)**: mostra o que falta na empresa, como contas contábeis, classificação dos CFOPs e alíquotas do ano.
