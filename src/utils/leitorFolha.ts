@@ -11,7 +11,8 @@ export type Leitura = { liquidos: LiquidoLido[]; guias: GuiaLida[]; naoCasadas: 
 
 export const normalizar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
 const digitos = (s: string) => s.replace(/\D/g, "");
-const VALOR = /\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)/g;
+// Com ou sem ponto de milhar (1.234,56 ou 1234,56), sem cortar dígitos à esquerda.
+const VALOR = /(?<![\d.])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)/g;
 const CPF = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/;
 const DATA = /(\d{2})\/(\d{2})\/(\d{4})/;
 
@@ -89,8 +90,11 @@ export function lerGuias(linhas: string[], origem: string): GuiaLida[] {
   }
   if (achadas.length) return achadas;
   for (let i = 0; i < linhas.length; i++) {
-    if (!/TOTAL A RECOLHER|VALOR A RECOLHER|VALOR TOTAL|TOTAL A PAGAR/.test(normalizar(linhas[i]))) continue;
-    const v = [...(linhas[i] + " " + (linhas[i + 1] ?? "")).matchAll(VALOR)].map((x) => x[0]);
+    const rotulo = normalizar(linhas[i]).match(/TOTAL A RECOLHER|VALOR A RECOLHER|VALOR TOTAL|TOTAL A PAGAR/);
+    if (!rotulo) continue;
+    // O valor é o que vem DEPOIS do rótulo ("Multa 10,00 | Total a recolher 1.500,00").
+    const depois = (normalizar(linhas[i]).slice((rotulo.index ?? 0) + rotulo[0].length)) + " " + (linhas[i + 1] ?? "");
+    const v = [...depois.matchAll(VALOR)].map((x) => x[0]);
     if (v.length) return [{ kind, descricao, centavos: centavosDe(v[0]), vencimento, origem }];
   }
   return [];
@@ -181,11 +185,18 @@ export function lerCnab240(texto: string, pessoas: PessoaParaCasar[], origem: st
   const liquidos: LiquidoLido[] = [], naoCasadas: string[] = [];
   for (const p of pagos) {
     const quem = (p.cpf && porCpf.get(p.cpf)) || porNome.get(normalizar(p.nome).slice(0, 30).trim());
-    if (quem) liquidos.push({ employee_id: quem.employee_id, centavos: p.centavos, vencimento: /^\d{4}-\d{2}-\d{2}$/.test(p.data) ? p.data : undefined, origem });
+    if (quem) liquidos.push({ employee_id: quem.employee_id, centavos: p.centavos, vencimento: dataReal(p.data), origem });
     else naoCasadas.push(`${p.nome} (${(p.centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })})`);
   }
   return { liquidos, naoCasadas };
 }
+
+/** AAAA-MM-DD que existe no calendário (a remessa pode vir com 00000000). */
+const dataReal = (d: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return undefined;
+  const t = new Date(`${d}T12:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d ? d : undefined;
+};
 
 export const pareceCnab240 = (texto: string) => texto.split(/\r?\n/).filter((l) => l.length >= 240).length >= 3;
 

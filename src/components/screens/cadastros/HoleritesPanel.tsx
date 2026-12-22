@@ -8,14 +8,16 @@ const mesBR = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 export function HoleritesPanel({ code }: { code: number }): JSX.Element {
   const [lista, setLista] = useState<Holerite[] | null>(null);
   const [erro, setErro] = useState("");
+  const [busy, setBusy] = useState(false);
   useEffect(() => { listHolerites(code).then(setLista).catch((e) => setErro(errMessage(e))); }, [code]);
   const baixar = async (h: Holerite) => {
+    setBusy(true);
     try {
       const url = URL.createObjectURL(await baixarHolerite(code, h.run_id));
       const a = document.createElement("a");
       a.href = url; a.download = `holerite-${code}-${h.competence.slice(0, 7)}.pdf`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) { setErro(errMessage(e)); }
+    } catch (e) { setErro(errMessage(e)); } finally { setBusy(false); }
   };
   return (
     <div className="erp-fieldset"><div className="erp-fieldset-head">Holerites</div><div className="erp-fieldset-body">
@@ -29,7 +31,7 @@ export function HoleritesPanel({ code }: { code: number }): JSX.Element {
             {lista?.map((h) => (
               <tr key={h.run_id}><td>{mesBR(h.competence)}</td><td>{h.pages.join(", ")}</td>
                 <td>{h.run_status === "CANCELADA" ? <span className="erp-badge erp-badge-gray">cancelada</span> : <span className="erp-badge ok">lançada</span>}</td>
-                <td><button className="erp-btn erp-btn-sm" onClick={() => void baixar(h)}>Baixar PDF</button></td></tr>
+                <td><button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void baixar(h)}>Baixar PDF</button></td></tr>
             ))}
           </tbody>
         </table>

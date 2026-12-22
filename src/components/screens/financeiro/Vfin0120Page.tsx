@@ -103,7 +103,8 @@ export function Vfin0120Page(): JSX.Element {
     try {
       const parent_code = form.parent_code?.trim() || undefined;
       if (editId != null) {
-        await updatePlanoConta(editId, { codigo: form.codigo.trim(), descricao: form.descricao, tipo: form.tipo, natureza: form.natureza, parent_code, is_active: ativa, exige_centro_custo: exigeCentro });
+        // Na edição o vazio vai como "": o servidor mantém o pai quando o campo não vem.
+        await updatePlanoConta(editId, { codigo: form.codigo.trim(), descricao: form.descricao, tipo: form.tipo, natureza: form.natureza, parent_code: parent_code ?? "", is_active: ativa, exige_centro_custo: exigeCentro });
         setFeedback({ type: "success", message: `Conta ${form.codigo} alterada.` });
       } else {
         const nivel = form.codigo.split(".").length;

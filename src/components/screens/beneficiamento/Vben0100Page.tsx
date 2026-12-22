@@ -494,7 +494,10 @@ export function Vben0100Page(): JSX.Element {
     const completa = await getRemittance(r.id);
     setIncluidas((p) => [...p, completa]);
     // Proposta igual à da principal: o saldo inteiro de cada linha.
-    setADevolver((p) => ({ ...p, ...Object.fromEntries(completa.itens.filter((i) => n(i.balance_qty) > 0)
+    const comSaldo = completa.itens.filter((i) => n(i.balance_qty) > 0);
+    // Com "sem serviço" ligado o processado entra como sobra; desligar devolve a 5902.
+    if (semServico) comSaldo.forEach((i) => trocadasPeloSemServico.current.add(String(i.id)));
+    setADevolver((p) => ({ ...p, ...Object.fromEntries(comSaldo
       .map((i) => [i.id, { qtd: paraCampo(i.balance_qty), tipo: (semServico ? "LEFTOVER" : "RETURN") as MovementType }])) }));
   });
 
@@ -508,6 +511,17 @@ export function Vben0100Page(): JSX.Element {
       setFeedback({ type: "error", message: semServico
         ? "Informe a sobra ou a sucata que retorna ao cliente."
         : "A nota de beneficiamento devolve o material do cliente junto com o serviço: informe o que retorna." });
+      return;
+    }
+    // A nota cita todas as remessas: a marcada sem nada devolvido não pode ir.
+    const devolvidos = new Set(devolucoes.map((d) => d.remittance_item_id));
+    const vazia = incluidas.length ? [sel, ...incluidas].find((r) => !r.itens.some((i) => devolvidos.has(i.id))) : undefined;
+    if (vazia) {
+      setFeedback({ type: "error", message: `A remessa da NF ${vazia.nfe_number} não devolve nada nesta nota: informe a quantidade ou desmarque-a.` });
+      return;
+    }
+    if (new Set([sel, ...incluidas].map((r) => r.sales_order_code).filter((c) => c != null)).size > 1) {
+      setFeedback({ type: "error", message: "As remessas marcadas são de pedidos de beneficiamento diferentes: junte só remessas do mesmo pedido." });
       return;
     }
     if (semServico && devolucoes.some((d) => d.movement_type === "RETURN")) {

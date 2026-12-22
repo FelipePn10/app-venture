@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## Correções
+- **Aprovações e desligamento**: só o administrador passa alçadas, aprovações pendentes e subordinados de outra pessoa, ou indica o substituto dela. O valor da alçada aceita vírgula (10.000,00).
+- **Funcionários e LGPD**: o relatório do titular traz só os dados da pessoa. A anonimização e a exclusão de ausência encerram a delegação ligada a elas. O desligamento pede confirmação, avisando quando a data é futura.
+- **Ponto e Banco de Horas**: as regras do banco gravam sem redigitar o mês de início. O turno da noite que vira o mês fica no dia em que começou. O arquivo do relógio sem verificação (REP-A) é aceito. Café curto antes do almoço não acusa intervalo menor que 1 h.
+- **Folha do Mês**: valores sem ponto de milhar (1234,56) são lidos inteiros. Os PDFs não são baixados duas vezes no mesmo clique.
+- **Pagamento ao banco**: a baixa usa o valor pago pelo banco, com juros e multa. A chave PIX aleatória vai em minúsculas.
+- **Beneficiamento com várias remessas**: todas as remessas precisam ser do mesmo pedido e devolver alguma quantidade. A remessa com nota em aberto não entra em outra.
+- **Plano de Contas**: editar a conta sem mexer no pai mantém o pai. Trocar o pai para uma conta de baixo é recusado.
+- **Nota fiscal**: o pedido do cliente não é dado como citado só porque o número aparece numa lei (ART. 402). Notas de mesmo número e série diferente são citadas as duas.
+- **Inspeção por amostragem**: o filtro por item aceita código com letras.
+- **Expedição**: romaneio expedido não volta a cancelado.
+- **Ajuda**: incluídas a Folha do Mês e o Ponto e Banco de Horas.
+
 ## [v1.19.36] — 2026-12-16
 
 ## Correções

@@ -358,6 +358,8 @@ regra de cada linha.
 | [VNOT0100](#vnot0100--central-de-alertas) | Central de Alertas | Configurar alertas internos, assinaturas, resumos por e-mail, histórico de entregas e reenvios. |
 | [VEMP0100](#vemp0100--cadastro-de-empresa) | Cadastro de Empresa | Cadastrar empresa (CNPJ, inscrições, regime tributário, endereço SEFAZ); matriz/filiais. |
 | [VFUN0100](#vfun0100--cadastro-de-funcionário) | Cadastro de Funcionário | Cadastrar, editar e desativar funcionários (função, situação, flags). |
+| [VFUN0300](#vfun0300--ponto-e-banco-de-horas) | Ponto e Banco de Horas | Importar o arquivo do relógio de ponto, apurar cada dia pela jornada, tratar marcações com motivo, controlar o banco de horas e fechar o mês. |
+| [VFUN0200](#vfun0200--folha-do-mês) | Folha do Mês | Lançar a folha que vem do contador (líquidos, FGTS, INSS, IRRF) como títulos no contas a pagar; encargos e provisão de férias e 13º. |
 | [VLOC0100](#vloc0100--localização-países-e-ufs) | Localização (Países e UFs) | Manter países e UFs (base para endereços e regras fiscais). |
 | [VCLA0100](#vcla0100--classificação-de-itens) | Classificação de Itens | Manter máscaras de classificação e a árvore de classificações de itens. |
 | [VCAL0100](#vcal0100--calendário-industrial) | Calendário Industrial | Cadastrar dias úteis/não úteis da fábrica, consumidos pelo planejamento. |
@@ -4298,6 +4300,54 @@ produção, na assistência técnica e no sequenciamento.
 **Contatos e funções** (ao editar): telefones e e-mails (com o principal), as
 funções do funcionário com centro de custo e se é supervisor ou gestor, e o
 limite de crédito. Só o administrador grava.
+
+---
+
+#### VFUN0300 — Ponto e Banco de Horas
+
+**Para que serve.** O controle de jornada a partir do relógio de ponto: as marcações
+de cada pessoa, a apuração do dia pela jornada dela, o banco de horas com validade
+e o fechamento do mês, que gera o arquivo de variáveis para o contador.
+
+**Como usar.**
+- **Jornadas e regras:** cadastre as jornadas (horários por dia da semana ou em
+  ciclo, como 12x36), atribua a jornada a cada funcionário na ficha dele e defina
+  a validade do banco (6 ou 12 meses), a tolerância diária (até 10 minutos) e o
+  mês em que o banco começa.
+- **Importar AFD:** escolha o arquivo AFD tirado do relógio (Portaria 671 ou
+  1510). A tela mostra quantas marcações entraram, quais já existiam e quais
+  documentos não têm funcionário cadastrado. O mesmo arquivo não entra duas vezes.
+- **Apuração do mês:** escolha o mês e veja o saldo de cada pessoa; abra o
+  espelho para tratar um dia: **Incluir marcação** (com motivo) para a batida
+  esquecida, ou desconsidere a batida errada. Ela continua no espelho, riscada,
+  com o motivo.
+- **Fechar mês:** com o mês terminado e sem dia pendente, o fechamento grava o
+  banco de cada pessoa. A partir daí o mês não aceita tratamento nem importação.
+  O turno da noite que vira a meia-noite pertence ao dia em que começou.
+- **Fechamentos:** os meses fechados e o arquivo para o contador. Para corrigir
+  um mês, reabra o último fechado (os seguintes partem do saldo dele).
+
+---
+
+#### VFUN0200 — Folha do Mês
+
+**Para que serve.** Levar ao contas a pagar a folha que o contador calcula: o
+líquido de cada funcionário e as guias (FGTS, INSS, IRRF), com vencimento, conta
+e centro de custo. Mostra também o percentual de encargos usado no custo da mão
+de obra e a provisão mensal de férias e 13º.
+
+**Como usar.** **Nova folha**: escolha a competência, a conta dos salários e a
+dos encargos. Em **Arquivos do contador**, solte o PDF da folha, os holerites, as
+guias ou a remessa de pagamento: a tela lê os valores e casa cada líquido com o
+funcionário pelo CPF ou pelo nome. Confira e complete o que faltar em **Líquido de
+cada funcionário** e **Guias e encargos**, depois **Lançar no contas a pagar**.
+Uma folha lançada pode ser aberta e, se ainda não teve pagamento, cancelada para
+lançar a competência de novo.
+
+**Encargos e provisão.** O percentual de encargos vem das folhas dos últimos 12
+meses (ou do padrão do regime da empresa, enquanto não houver folha); o RH pode
+ajustá-lo. A provisão de férias e 13º é feita por mês e contabilizada por centro
+de custo; a folha lançada baixa a parte que foi paga.
 
 ---
 

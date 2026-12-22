@@ -1,8 +1,9 @@
 import { RetornoCnabAba } from "./RetornoCnabAba";
+import { downloadBlob } from "@/services/fileDownload";
 import { PagamentosBancoAba } from "./PagamentosBancoAba";
 import { useEffect, useMemo, useState } from "react";
 import { type ContaBancaria, type ContaReceber, gerarRemessaCnab240, listContasBancarias, listContasReceber, saldoContaReceber } from "@/services/financialService";
-import { getFiscalConfig } from "@/services/fiscalConfigService";
+import { getIdentificacao } from "@/services/enterpriseService";
 import { errMessage } from "@/services/fiscalShared";
 import { getDestinatarioDaNota } from "@/services/nfeService";
 import { LookupField } from "@/components/ui/LookupField";
@@ -54,8 +55,9 @@ export function Vfin0610Page(): JSX.Element {
   useEffect(() => {
     void (async () => {
       try {
-        const [c, cfg, abertos] = await Promise.all([listContasBancarias(), getFiscalConfig(), listContasReceber({ status: "PENDENTE" })]);
-        setContas(c); setEmpresa({ cnpj: digitos(cfg.cnpj_empresa), nome: cfg.razao_social });
+        // Identificação da empresa (leitura livre): o Financeiro não precisa do módulo Fiscal.
+        const [c, ident, abertos] = await Promise.all([listContasBancarias(), getIdentificacao(), listContasReceber({ status: "PENDENTE" })]);
+        setContas(c); setEmpresa({ cnpj: digitos(ident?.dados.cnpj ?? ""), nome: ident?.dados.razao_social ?? "" });
         setTitulos(abertos.filter((t) => t.cliente_id && saldoContaReceber(t) > 0));
       } catch (e) { setTitulos([]); setFeedback({ type: "error", message: errMessage(e, "Não foi possível carregar os dados da remessa.") }); }
     })();
@@ -79,7 +81,7 @@ export function Vfin0610Page(): JSX.Element {
 
   async function gerar() {
     if (!conta) { setFeedback({ type: "error", message: "Escolha a conta bancária da cobrança." }); return; }
-    if (!empresa?.cnpj) { setFeedback({ type: "error", message: "A empresa ainda não tem CNPJ: preencha a Configuração Fiscal (VFIS0100)." }); return; }
+    if (!empresa?.cnpj) { setFeedback({ type: "error", message: "A empresa ainda não tem CNPJ: preencha a identificação da empresa (Configuração Fiscal, VFIS0100)." }); return; }
     if (!convenio.trim()) { setFeedback({ type: "error", message: "Informe o convênio de cobrança combinado com o banco." }); return; }
     if (nsa < 1) { setFeedback({ type: "error", message: "O número da remessa precisa ser maior que zero." }); return; }
     if (escolhidos.length === 0) { setFeedback({ type: "error", message: "Marque ao menos um título." }); return; }
@@ -111,10 +113,8 @@ export function Vfin0610Page(): JSX.Element {
         conta_bancaria_id: conta.id,
         titulos: linhas,
       });
-      const url = URL.createObjectURL(data);
-      const a = document.createElement("a");
-      a.href = url; a.download = `remessa-${conta.banco}-${String(numero).padStart(6, "0")}.rem`; a.click();
-      URL.revokeObjectURL(url);
+      // Revoga o endereço só depois do download começar (WebView2/WebKit cancelam se for na hora).
+      downloadBlob(data, `remessa-${conta.banco}-${String(numero).padStart(6, "0")}.rem`, { notify: false });
       // Grava o nº usado e o combinado: na próxima remessa a tela já propõe o seguinte.
       const cfg = await salvarConfigCnab(conta.id, { convenio: convenio.trim(), agencia_dv: agenciaDv.trim(), carteira: carteira.trim(), especie, ultimo_nsa_cobranca: numero });
       setFeedback({ type: "success", message: `Remessa ${numero}${numero !== nsa ? ` (a ${nsa} já tinha sido usada)` : ""} gerada com ${linhas.length} título(s), R$ ${money(totalEscolhido)}. Envie o arquivo ao banco. A próxima será a nº ${cfg.proximo_nsa_cobranca}.` });

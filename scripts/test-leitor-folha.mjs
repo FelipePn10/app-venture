@@ -122,3 +122,12 @@ const resumoPag = F.lerPaginas([["RESUMO DA FOLHA - 11/2026", "Salário base 41.
 assert.deepEqual(resumoPag.naoCasadas, []);
 assert.deepEqual(resumoPag.liquidos, []);
 console.log("página de resumo: ok");
+
+// QA-109: valor sem ponto de milhar não perde dígitos; na guia vale o valor do
+// rótulo (não a multa antes dele); data zerada da remessa não vira vencimento.
+assert.deepEqual(F.lerLiquidos(["0002 JOSE DA SILVA 2450,00", "0003 ANA SOUZA 123.456.789-09 12345,67"], pessoas, "l.pdf").liquidos.map((x) => [x.employee_id, x.centavos]),
+  [[2, 245000], [1, 1234567]]);
+assert.equal(F.lerGuias(["DARF", "Multa 10,00 | Total a Recolher 1.500,00"], "g.pdf")[0].centavos, 150000);
+const zerada = [reg({ 7: "0" }), reg({ 7: "3", 13: "A", 43: "MARIA APARECIDA DOS SANTOS FIG", 93: "00000000", 119: "000000000210000" }), reg({ 7: "9" })].join("\r\n");
+assert.equal(F.lerCnab240(zerada, longo, "r.rem").liquidos[0].vencimento, undefined);
+console.log("valor sem milhar, guia pelo rótulo e data zerada: ok");

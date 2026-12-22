@@ -79,7 +79,8 @@ export function Vfun0300Page(): JSX.Element {
     const f = aba === "mes" ? async () => { setEsp(null); await carregarMes(); }
       : aba === "importar" ? async () => setImps(await importacoes())
         : aba === "jornadas" ? async () => { setJs(await jornadas()); setCfg(await configPonto()); setLay(await layoutContador()); }
-          : async () => { setAberto(null); setFechs(await fechamentos(ano)); };
+          // Ano apagado ou incompleto no campo não vira consulta (ano 0).
+          : async () => { setAberto(null); if (ano >= 2000 && ano <= 2100) setFechs(await fechamentos(ano)); };
     f().catch((e) => setFeedback({ type: "error", message: errMessage(e) }));
   }, [aba, carregarMes, ano]);
 
@@ -129,7 +130,7 @@ export function Vfun0300Page(): JSX.Element {
     return jornadaDaPessoa ? "Jornada atribuída ao funcionário." : "Funcionário sem jornada: vale a padrão (horas semanais ÷ 5 dias).";
   });
   const gravarLayout = () => executar(async () => { if (lay) { setLay(await salvarLayoutContador(lay)); return "Layout do contador gravado."; } });
-  const gravarConfig = () => executar(async () => { if (cfg) { await salvarConfigPonto(cfg); return "Regras do banco de horas gravadas."; } });
+  const gravarConfig = () => executar(async () => { if (cfg) { await salvarConfigPonto({ ...cfg, start_date: cfg.start_date ? cfg.start_date.slice(0, 10) : null }); return "Regras do banco de horas gravadas."; } });
 
   // ── Fechamentos ──────────────────────────────────────────────────────
   const reabrir = async (f: Fechamento) => {
@@ -192,7 +193,7 @@ export function Vfun0300Page(): JSX.Element {
 
               {esp && (
                 <div className="erp-fieldset"><div className="erp-fieldset-head" style={{ display: "flex", alignItems: "center", gap: 8 }}>Espelho de ponto — {esp.name} ({mesBR(mes)})
-                  <button className="erp-btn" style={{ marginLeft: "auto" }} onClick={() => executar(async () => `${await baixarPdf(`/api/employee-rh/ponto/month/${esp.code}/pdf`, `espelho-de-ponto-${esp.code}-${mes}.pdf`, { month: mes })} salvo: imprima para a pessoa conferir e assinar.`)}>Imprimir espelho (PDF)</button></div><div className="erp-fieldset-body">
+                  <button className="erp-btn" style={{ marginLeft: "auto" }} disabled={busy} onClick={() => executar(async () => `${await baixarPdf(`/api/employee-rh/ponto/month/${esp.code}/pdf`, `espelho-de-ponto-${esp.code}-${mes}.pdf`, { month: mes })} salvo: imprima para a pessoa conferir e assinar.`)}>Imprimir espelho (PDF)</button></div><div className="erp-fieldset-body">
                   {!esp.closed && (<>
                     <div className="erp-field erp-c2"><label className="erp-label" htmlFor="pt-inc-dia">Dia</label>
                       <input id="pt-inc-dia" className="erp-input" type="date" value={inc.dia} min={`${mes}-01`} max={esp.days[esp.days.length - 1]?.date.slice(0, 10)} onChange={(e) => setInc({ ...inc, dia: e.target.value })} /></div>

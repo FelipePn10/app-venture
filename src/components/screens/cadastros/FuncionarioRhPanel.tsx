@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { ERP_SCREENS, screensForRole } from "@/types/erpScreen";
+import { useAcessoStore } from "@/store/acessoStore";
+import { useAuthStore } from "@/store/authStore";
 import {
   type PersonalData, type Dependent,
   type Encargos, getEncargos, origemEncargos,
@@ -50,7 +53,13 @@ export function FuncionarioRhPanel({ code }: { code: number }): JSX.Element {
       .catch((e) => { if (!vivo) return; if (semPermissao(e)) setNegado(true); else setFeedback({ type: "error", message: errMessage(e) }); });
     return () => { vivo = false; };
   }, [code]);
-  useEffect(() => { listCountries().then(setPaises).catch(() => setPaises([])); getEncargos().then(setEnc).catch(() => setEnc(null)); }, []);
+  // O percentual de encargos é da VFUN0200: sem ela no perfil, nem pergunta (a
+  // recusa entraria no registro de acessos negados a dado do RH).
+  const role = useAuthStore((s) => s.user?.role);
+  const acesso = useAcessoStore((s) => s.acesso);
+  const veEncargos = !acesso?.restrito || screensForRole(ERP_SCREENS, role, acesso).some((s) => s.code === "VFUN0200");
+  useEffect(() => { listCountries().then(setPaises).catch(() => setPaises([])); }, []);
+  useEffect(() => { if (veEncargos) getEncargos().then(setEnc).catch(() => setEnc(null)); else setEnc(null); }, [veEncargos]);
 
   if (negado) return <div className="erp-feedback info">Dados pessoais, salário e dependentes ficam no módulo Recursos humanos. Peça ao administrador para incluí-lo no seu perfil de acesso.</div>;
   if (!p) return <div className="erp-fieldset"><div className="erp-fieldset-body">{feedback ? <div className="erp-feedback error">{feedback.message}</div> : <span className="erp-spin" />}</div></div>;
