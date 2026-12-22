@@ -27,7 +27,7 @@ const CAMPOS: FieldSpec[] = [
   { key: "icms_reduction_pct", label: "% redução da base do ICMS", kind: "number", col: 3 },
   { key: "calc_substitution_tax", label: "Calcula ICMS-ST", kind: "bool", col: 3 },
   { key: "calc_icms_deferral", label: "Calcula diferimento", kind: "bool", col: 3 },
-  { key: "calc_pis_cofins", label: "Calcula PIS/COFINS", kind: "bool", col: 3 },
+  { key: "calc_pis_cofins", label: "Calcula PIS/COFINS (até 02/2027)", kind: "bool", col: 3 },
   { key: "calc_difal", label: "Calcula DIFAL", kind: "bool", padrao: true, col: 3 },
   { key: "exige_suframa", label: "Exige SUFRAMA do cliente", kind: "bool", col: 3,
     dica: "Para o tipo de nota de venda à Zona Franca de Manaus / áreas de livre comércio: a nota deste tipo só é gerada se o cliente tiver inscrição SUFRAMA válida (VCLI0500 → Fiscal). Não é obrigatório: deixe desligado nos demais tipos." },
@@ -53,7 +53,7 @@ export function Vfis0305Page(): JSX.Element {
           <div className="erp-tabs"><button className="erp-tab active">Tipos de nota</button></div>
           <div className="erp-detail-body">
             <div className="erp-note" style={{ marginBottom: 12 }}>
-              O tipo de nota decide se a saída gera título, movimenta estoque, baixa o pedido e entra como receita, e liga ou desliga ST, diferimento, PIS/COFINS e DIFAL no cálculo.
+              O tipo de nota decide se a saída gera título, movimenta estoque, baixa o pedido e entra como receita, e liga ou desliga ST, diferimento, PIS/COFINS (só nas notas até 28/02/2027) e DIFAL no cálculo.
               Alíquotas, CST e benefícios vêm das regras da <strong>VFIS0320 — Regras de ICMS/IPI</strong>, que podem ser filtradas por tipo de nota.
             </div>
             <SupportCrud resource="invoice-types" fields={CAMPOS} editable deletable inativavel

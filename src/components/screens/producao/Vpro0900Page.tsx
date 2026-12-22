@@ -246,7 +246,11 @@ export function Vpro0900Page(): JSX.Element {
     const gravado = await appointProduction({ ...app, production_order_id: id });
     setApp((x) => ({ ...x, pin: "", crew: [] }));
     const avisos = gravado.warnings?.length ? ` Atenção: ${gravado.warnings.join("; ")}.` : "";
-    await recarregar(); setFeedback({ type: avisos ? "error" : "success", message: `Apontamento registrado: os materiais com baixa automática saíram do estoque e o custo da ordem foi atualizado.${avisos}` });
+    // Só afirma a saída do estoque quando a OF tem material de baixa automática.
+    const baixa = linhasMat.some((l) => l.automatica)
+      ? "os materiais com baixa automática saíram do estoque e o custo da ordem foi atualizado"
+      : "o material desta OF é de baixa manual — lance a saída na aba Materiais";
+    await recarregar(); setFeedback({ type: avisos ? "error" : "success", message: `Apontamento registrado: ${baixa}.${avisos}` });
   }); };
   const consumir = () => { const id = of?.id; if (!id) return; void run(async () => {
     if (!cons.item_code || !cons.consumed_qty) { setFeedback({ type: "error", message: "Escolha o insumo e a quantidade." }); return; }

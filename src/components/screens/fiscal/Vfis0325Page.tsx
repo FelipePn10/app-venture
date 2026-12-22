@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { mostraTributoAntigo } from "@/utils/reforma2027";
 import { errMessage } from "@/services/fiscalShared";
 import { ExportButton } from "@/components/ui/ExportButton";
 import { LookupField } from "@/components/ui/LookupField";
@@ -40,6 +41,7 @@ export function Vfis0325Page(): JSX.Element {
   const [tipoNota, setTipoNota] = useState<number | undefined>();
   const [linhas, setLinhas] = useState<Linha[]>([{ ...LINHA_VAZIA }]);
   const [resultado, setResultado] = useState<SimulacaoResultado | null>(null);
+  const pisCofinsNoSimulador = resultado ? mostraTributoAntigo(undefined, ...resultado.itens.flatMap((l) => [l.valor_pis, l.valor_cofins])) : true;
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [busy, setBusy] = useState(false);
 
@@ -90,7 +92,7 @@ export function Vfis0325Page(): JSX.Element {
             {!resultado && !feedback && (
               <div className="erp-note">
                 Monte uma venda — cliente (ou UF e inscrição estadual), finalidade e itens — e clique em <strong>Simular</strong>.
-                O sistema calcula ICMS, IPI, PIS/COFINS, ST e DIFAL exatamente como a nota fiscal vai calcular e mostra qual
+                O sistema calcula ICMS, IPI, PIS/COFINS (só até 02/2027), ST e DIFAL exatamente como a nota fiscal vai calcular e mostra qual
                 regra de Regras de ICMS/IPI foi usada em cada item. Nada é gravado.
               </div>
             )}
@@ -151,7 +153,7 @@ export function Vfis0325Page(): JSX.Element {
                   <table className="erp-grid">
                     <thead><tr>
                       <th>#</th><th>NCM</th><th>Regra</th><th className="num">Produtos</th><th>CST/CSOSN</th><th className="num">Base ICMS</th><th className="num">ICMS</th>
-                      <th className="num">Diferido</th><th className="num">ICMS-ST</th><th className="num">IPI</th><th className="num">PIS</th><th className="num">COFINS</th><th className="num">DIFAL + FCP</th>
+                      <th className="num">Diferido</th><th className="num">ICMS-ST</th><th className="num">IPI</th>{pisCofinsNoSimulador && <><th className="num">PIS</th><th className="num">COFINS</th></>}<th className="num">DIFAL + FCP</th>
                     </tr></thead>
                     <tbody>
                       {resultado.itens.map((l) => (
@@ -166,8 +168,8 @@ export function Vfis0325Page(): JSX.Element {
                           <td className="num">{l.valor_icms_diferido > 0 ? `${pct(l.icms_diferimento_pct)} = ${money(l.valor_icms_diferido)}` : "—"}</td>
                           <td className="num">{l.valor_icms_st > 0 ? `MVA ${pct(l.mva_pct)}: ${money(l.valor_icms_st)}` : "—"}</td>
                           <td className="num">{l.cst_ipi} · {pct(l.aliq_ipi_pct)} = {money(l.valor_ipi)}</td>
-                          <td className="num">{l.cst_pis} · {money(l.valor_pis)}</td>
-                          <td className="num">{l.cst_cofins} · {money(l.valor_cofins)}</td>
+                          {pisCofinsNoSimulador && <><td className="num">{l.cst_pis} · {money(l.valor_pis)}</td>
+                          <td className="num">{l.cst_cofins} · {money(l.valor_cofins)}</td></>}
                           <td className="num">{l.valor_difal + l.valor_fcp_uf_dest > 0 ? money(l.valor_difal + l.valor_fcp_uf_dest) : "—"}</td>
                         </tr>
                       ))}

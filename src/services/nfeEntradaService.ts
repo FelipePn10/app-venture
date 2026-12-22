@@ -756,6 +756,8 @@ export interface EntradaManualItem {
   total_price: number;
   valor_icms: number;
   valor_ipi: number;
+  valor_ibs?: number;
+  valor_cbs?: number;
   plano_contas_id?: number;
   centro_custo_id?: number;
   entry_operation_code?: number;
@@ -817,7 +819,7 @@ export interface SugestaoItemEntrada {
   aliq_ipi?: number;
 }
 
-export async function sugerirItemDaEntrada(q: { supplier_code?: number; item_code?: string; codigo_fornecedor?: string; uf_emitente?: string }): Promise<SugestaoItemEntrada> {
+export async function sugerirItemDaEntrada(q: { supplier_code?: number; item_code?: string; codigo_fornecedor?: string; uf_emitente?: string; /** AAAA-MM-DD da nota do fornecedor: o ICMS interno vale por ela. */ data_emissao?: string }): Promise<SugestaoItemEntrada> {
   const { data } = await httpClient.get(`${BASE}/sugestao-item`, { params: q });
   const o = unwrapObject(data) ?? {};
   return {

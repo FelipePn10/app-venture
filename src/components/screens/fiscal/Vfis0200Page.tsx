@@ -1,3 +1,4 @@
+import { cobrancaIniciada } from "@/utils/reforma2027";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { rotuloDaNota,
   type FiscalExit, type PreviaNFe, type ExitStatus,
@@ -16,7 +17,9 @@ import { abrirDocumento } from "@/utils/abrirDocumento";
 import { chaveEmGrupos, documentoComMascara } from "@/utils/documentoFiscal";
 import { DanfePrevia, ImpressaoDaPrevia } from "./DanfePrevia";
 import { XmlDaNotaModal } from "./XmlDaNotaModal";
+import { NotaAjusteModal } from "./NotaAjusteModal";
 import { PrintButton } from "@/components/ui/PrintButton";
+import { mostraTributoAntigo } from "@/utils/reforma2027";
 import { exportarPreviaNFe } from "@/services/impressaoService";
 
 type FeedbackState = { type: "success" | "error" | "info" | "warn"; message: string } | null;
@@ -103,10 +106,12 @@ export function Vfis0200Page(): JSX.Element {
   const [xmlView, setXmlView] = useState<XmlDaNFe | null>(null);
   const [xmlPrevia, setXmlPrevia] = useState<{ arquivo: string; xml: string } | null>(null);
   const [previa, setPrevia] = useState<PreviaNFe | null>(null);
+  const pisCofinsNaPrevia = previa ? mostraTributoAntigo(previa.data_emissao, ...previa.itens.flatMap((it) => [it.valor_pis, it.valor_cofins])) : true;
   /** A prévia está indo para a impressora (a folha sai sozinha, em A4). */
   const [imprimindoPrevia, setImprimindoPrevia] = useState(false);
   const fimDaImpressao = useCallback(() => setImprimindoPrevia(false), []);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
+  const [ajusteDe, setAjusteDe] = useState<FiscalExit | null>(null);
   const [busy, setBusy] = useState(false);
 
   const reload = useCallback(async () => {
@@ -182,7 +187,7 @@ export function Vfis0200Page(): JSX.Element {
     catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
   }
 
-  const resumoDaNota = (nf: FiscalExit) => `NF-e ${nf.numero_nf > 0 ? `${nf.numero_nf}/${nf.serie}` : "sem número"} · ${nf.razao_social_destinatario} · R$ ${money(nf.valor_total)}`;
+  const resumoDaNota = (nf: FiscalExit) => `NF-e ${nf.numero_nf > 0 ? `${nf.numero_nf}/${nf.serie}` : "sem número"} · ${nf.razao_social_destinatario} · R$ ${money(nf.valor_total_com_tributos ?? nf.valor_total)}`;
 
   async function cancelar(nf: FiscalExit) {
     const j = await pedirTexto({
@@ -356,9 +361,10 @@ export function Vfis0200Page(): JSX.Element {
               <div className="erp-metrics">
                 <div className="erp-metric"><div className="erp-metric-label">Última nota criada</div><div className="erp-metric-value">{money(lastCreated.valor_total)}</div></div>
                 <div className="erp-metric"><div className="erp-metric-label">ICMS</div><div className="erp-metric-value">{money(lastCreated.valor_icms)}</div></div>
-                <div className="erp-metric"><div className="erp-metric-label">IPI</div><div className="erp-metric-value">{money(lastCreated.valor_ipi)}</div></div>
+                {mostraTributoAntigo(lastCreated.data_emissao, lastCreated.valor_ipi) && <div className="erp-metric"><div className="erp-metric-label">IPI</div><div className="erp-metric-value">{money(lastCreated.valor_ipi)}</div></div>}
+                {mostraTributoAntigo(lastCreated.data_emissao, lastCreated.valor_pis, lastCreated.valor_cofins) && <>
                 <div className="erp-metric"><div className="erp-metric-label">PIS</div><div className="erp-metric-value">{money(lastCreated.valor_pis)}</div></div>
-                <div className="erp-metric"><div className="erp-metric-label">COFINS</div><div className="erp-metric-value">{money(lastCreated.valor_cofins)}</div></div>
+                <div className="erp-metric"><div className="erp-metric-label">COFINS</div><div className="erp-metric-value">{money(lastCreated.valor_cofins)}</div></div></>}
               </div>
             )}
             <div className="erp-fieldset"><div className="erp-fieldset-head">Notas Fiscais   — <span style={{fontWeight:400,opacity:0.65}}>{notasFiltradas.length === list.length ? `${list.length} NF-e` : `${notasFiltradas.length} de ${list.length} NF-e`}</span></div><div className="erp-fieldset-body">
@@ -384,11 +390,11 @@ export function Vfis0200Page(): JSX.Element {
                       const descartada = sit === "cancelada" && !nf.chave_nfe;
                       return (
                         <tr key={nf.id}>
-                          <td style={{ fontWeight: 600 }}>{nf.numero_nf > 0 ? nf.numero_nf : "—"}{nf.finalidade === 4 && <><br /><span className="erp-badge erp-badge-amber" title={nf.nfe_referenciada ? `Devolução da NF-e ${nf.nfe_referenciada}` : "Devolução de compra"}>Devolução</span></>}</td>
+                          <td style={{ fontWeight: 600 }}>{nf.numero_nf > 0 ? nf.numero_nf : "—"}{nf.finalidade === 4 && <><br /><span className="erp-badge erp-badge-amber" title={nf.nfe_referenciada ? `Devolução da NF-e ${nf.nfe_referenciada}` : "Devolução de compra"}>Devolução</span></>}{(nf.finalidade === 5 || nf.finalidade === 6) && <><br /><span className="erp-badge erp-badge-amber" title={nf.nfe_referenciada ? `Ajusta a NF-e ${nf.nfe_referenciada}` : undefined}>{nf.finalidade === 5 ? "Crédito" : "Débito"}</span></>}</td>
                           <td>{nf.serie}</td>
                           <td>{nf.razao_social_destinatario}<br /><small style={{ color: "var(--v-text-muted)" }}>{documentoComMascara(nf.cnpj_destinatario)}</small></td>
                           <td>{statusPill(nf.status, descartada)}</td>
-                          <td className="num">{money(nf.valor_total)}</td>
+                          <td className="num" title={nf.valor_total_com_tributos != null ? `Produtos e demais valores R$ ${money(nf.valor_total)} + IBS/CBS` : undefined}>{money(nf.valor_total_com_tributos ?? nf.valor_total)}</td>
                           <td>{dataBR(nf.data_emissao)}</td>
                           <td>
                             <div className="erp-row-actions">
@@ -400,6 +406,8 @@ export function Vfis0200Page(): JSX.Element {
                               {(isAuth || sit === "cancelada") && transmitida && <button className="erp-btn erp-btn-sm erp-btn-primary" disabled={busy} title="Abre o PDF da nota" onClick={() => void abrirDanfe(nf)}>DANFE</button>}
                               {(isAuth || sit === "cancelada") && transmitida && <button className="erp-btn erp-btn-sm" disabled={busy} title="XML autorizado e chave de acesso, para conferir os impostos e enviar" onClick={() => void verXml(nf)}>XML</button>}
                               {isAuth && transmitida && <button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void cce(nf)}>Nova CC-e</button>}
+                              {isAuth && transmitida && (nf.finalidade ?? 1) <= 1 && !nf.fiscal_entry_id && cobrancaIniciada(nf.data_emissao) && <button className="erp-btn erp-btn-sm" disabled={busy}
+                                title="Desconto depois da venda (crédito) ou multa e juros (débito): só o IBS/CBS, referenciando esta nota" onClick={() => { setFeedback(null); setAjusteDe(nf); }}>Crédito/Débito</button>}
                               {(isAuth || sit === "cancelada") && !descartada && <button className="erp-btn erp-btn-sm" disabled={busy} onClick={() => void verCces(nf.id)}>Ver CC-e</button>}
                               {sit !== "rascunho" && !descartada && <button className="erp-btn erp-btn-sm" disabled={busy} title="Consulta a situação da nota na SEFAZ" onClick={() => void consultarStatus(nf)}>Status</button>}
                               {(isAuth || sit === "cancelada") && !descartada && <button className="erp-btn erp-btn-sm" disabled={busy} title="Títulos, estoque e pedido desta nota" onClick={() => void verPendencias(nf.id)}>Efeitos</button>}
@@ -428,8 +436,10 @@ export function Vfis0200Page(): JSX.Element {
               // Abrir a prévia limpa o aviso: a mensagem vem depois, e aparece dentro dela.
               void reload().then(() => abrirPrevia(nf.id)).then(() => setFeedback({
                 type: "success",
-                message: `Nota criada em rascunho. Impostos calculados: ICMS R$ ${money(nf.valor_icms)}, IPI R$ ${money(nf.valor_ipi)}, `
-                  + `PIS R$ ${money(nf.valor_pis)}, COFINS R$ ${money(nf.valor_cofins)}. Total R$ ${money(nf.valor_total)}. Confira a prévia e transmita.`,
+                message: `Nota criada em rascunho. Impostos calculados: ICMS R$ ${money(nf.valor_icms)}`
+                  + (mostraTributoAntigo(nf.data_emissao, nf.valor_ipi) ? `, IPI R$ ${money(nf.valor_ipi)}` : "")
+                  + (mostraTributoAntigo(nf.data_emissao, nf.valor_pis, nf.valor_cofins) ? `, PIS R$ ${money(nf.valor_pis)}, COFINS R$ ${money(nf.valor_cofins)}` : "")
+                  + `. Total R$ ${money(nf.valor_total)}. Confira a prévia e transmita.`,
               }));
             }}
           />
@@ -522,13 +532,13 @@ export function Vfis0200Page(): JSX.Element {
                         <th title="CST (ou CSOSN no Simples), regra de ICMS/IPI que tributou a linha e valor do ICMS">ICMS</th>
                         <th className="num">IPI</th>
                         <th className="num" title="ICMS-ST e, na venda a não contribuinte de outro estado, o DIFAL com o FCP">ST / DIFAL</th>
-                        <th className="num">PIS / COFINS</th>
+                        {pisCofinsNaPrevia && <th className="num" title="Só nas notas até 28/02/2027 (ou devolução delas): a partir de 01/03/2027 o PIS e a COFINS não existem mais">PIS / COFINS</th>}
                         <th>IBS / CBS (cClassTrib)</th>
                       </tr>
                     </thead>
                     <tbody>
                       {previa.itens.length === 0 && (
-                        <tr><td colSpan={9} className="erp-grid-empty">Esta nota não tem itens — inclua os produtos antes de emitir.</td></tr>
+                        <tr><td colSpan={pisCofinsNaPrevia ? 9 : 8} className="erp-grid-empty">Esta nota não tem itens — inclua os produtos antes de emitir.</td></tr>
                       )}
                       {previa.itens.map((it) => (
                         <tr key={it.sequence}>
@@ -554,7 +564,7 @@ export function Vfis0200Page(): JSX.Element {
                             {it.valor_icms_st > 0 ? <>ST {money(it.valor_icms_st)}</> : "—"}
                             {it.valor_difal + it.valor_fcp_uf_dest > 0 && <><br /><small style={{ opacity: 0.75 }}>DIFAL {money(it.valor_difal + it.valor_fcp_uf_dest)}</small></>}
                           </td>
-                          <td className="num">{money(it.valor_pis)}<br /><small style={{ opacity: 0.75 }}>{money(it.valor_cofins)}</small></td>
+                          {pisCofinsNaPrevia && <td className="num">{money(it.valor_pis)}<br /><small style={{ opacity: 0.75 }}>{money(it.valor_cofins)}</small></td>}
                           <td>
                             <input className="erp-input num" style={{ width: 82 }} maxLength={6}
                               value={classTribEdit[it.id] ?? it.cclass_trib}
@@ -566,7 +576,7 @@ export function Vfis0200Page(): JSX.Element {
                               <button className="erp-btn erp-btn-sm" onClick={() => void aplicarClassTrib(previa.fiscal_exit_id, it.id, classTribEdit[it.id])}>Aplicar</button>
                             )}
                             <br /><small style={{ opacity: 0.75 }}>
-                              IBS {money(it.valor_ibs)} · CBS {money(it.valor_cbs)}{it.aliquota_efetiva_cbs > 0 ? ` (${it.aliquota_efetiva_cbs}%)` : ""}
+                              IBS {money(it.valor_ibs)} · CBS {money(it.valor_cbs)}{it.aliquota_efetiva_cbs > 0 ? ` (${it.aliquota_efetiva_cbs.toLocaleString("pt-BR")}%)` : ""}
                               {(ORIGEM_CLASSTRIB[it.cclass_trib_origem] || it.cst_ibs_cbs) && <><br />{ORIGEM_CLASSTRIB[it.cclass_trib_origem] ?? ""}{it.cst_ibs_cbs ? ` · CST ${it.cst_ibs_cbs}` : ""}</>}
                             </small>
                           </td>
@@ -671,7 +681,7 @@ export function Vfis0200Page(): JSX.Element {
                   <dt>Situação</dt>
                   <dd>{resultado && situacao ? <span className={`erp-badge ${situacao.badge}`}>{situacao.rotulo}</span> : statusPill(nota.status)}</dd>
                   <dt>Destinatário</dt><dd>{nota.razao_social_destinatario}</dd>
-                  <dt>Valor total</dt><dd>R$ {money(nota.valor_total)}</dd>
+                  <dt>Valor total</dt><dd>R$ {money(nota.valor_total_com_tributos ?? nota.valor_total)}</dd>
                   {chave && <><dt>Chave de acesso</dt><dd className="erp-dados-chave">{chaveEmGrupos(chave)}</dd></>}
                   {protocolo && <><dt>Protocolo</dt><dd>{protocolo}</dd></>}
                   {resultado?.motivo && <><dt>Motivo</dt><dd>{resultado.motivo}</dd></>}
@@ -724,6 +734,11 @@ export function Vfis0200Page(): JSX.Element {
         </div>
       )}
 
+      {ajusteDe && <NotaAjusteModal nota={ajusteDe} onFechar={() => setAjusteDe(null)} onCriada={(n) => {
+        setAjusteDe(null);
+        setFeedback({ type: "success", message: `Rascunho da nota de ${n.finalidade === 6 ? "débito" : "crédito"} gravado: confira na prévia e autorize.` });
+        void reload();
+      }} />}
       {xmlView && (
         <XmlDaNotaModal titulo={`XML da NF-e ${xmlView.numero_nf} — série ${xmlView.serie}`}
           campos={[{ rotulo: "Chave de acesso", valor: xmlView.chave_acesso, mono: true }, { rotulo: "Protocolo de autorização", valor: xmlView.protocolo, mono: true }]}

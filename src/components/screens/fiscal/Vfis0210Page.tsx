@@ -2,6 +2,7 @@ import { PrintButton } from "@/components/ui/PrintButton";
 import { imprimirEspelhoEntrada } from "@/services/impressaoService";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { type FiscalEntry, listEntries } from "@/services/nfeService";
+import { totalComIBSCBS } from "@/utils/reforma2027";
 import {
   type EntradaDocumento, type UploadXmlResultado,
   getEntradaDocumento, uploadEntradaXml, importarEntradaPorChave, aprovarEntrada, statusRecebidas, type StatusRecebidas,
@@ -126,7 +127,7 @@ export function Vfis0210Page(): JSX.Element {
     const ok = await confirmar({
       titulo: "Aprovar a nota?",
       mensagem: "A aprovação gera os títulos no contas a pagar, dá entrada no estoque e contabiliza a nota.",
-      assunto: `NF-e ${nf.numero_nf} — ${nf.razao_social_emitente} — R$ ${money(nf.valor_total)}`,
+      assunto: `NF-e ${nf.numero_nf} — ${nf.razao_social_emitente} — R$ ${money(totalComIBSCBS(nf.valor_total, nf, nf.data_emissao))}`,
       rotulo: "Aprovar",
     });
     if (!ok) return;
@@ -266,7 +267,7 @@ export function Vfis0210Page(): JSX.Element {
                                 <td>{nf.razao_social_emitente}<br /><small style={{ color: "var(--v-text-muted)" }}>{cnpjFmt(nf.cnpj_emitente)}</small></td>
                                 <td>{dataBR(nf.data_emissao)}</td>
                                 <td>{dataBR(nf.data_entrada)}</td>
-                                <td style={{ textAlign: "right" }}>{money(nf.valor_total)}</td>
+                                <td style={{ textAlign: "right" }}>{money(totalComIBSCBS(nf.valor_total, nf, nf.data_emissao))}</td>
                                 <td>{statusEntradaPill(nf.status)}</td>
                                 <td>
                                   <button className="erp-btn erp-btn-sm" onClick={() => void abrir(nf.id)}>{st === "PENDING" || st === "CONFERRED" ? "Conferir" : "Abrir"}</button>

@@ -1,3 +1,4 @@
+import { cobrancaIniciada } from "@/utils/reforma2027";
 import { HistoricoComprasPanel } from "./pedido/HistoricoComprasPanel";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMyEmployee } from "@/services/employeeService";
@@ -980,6 +981,7 @@ export function Vpdc0200Page(): JSX.Element {
                         <span className="pdc-hint">
                           O total é o que a empresa vai pagar: mercadoria com desconto, mais IPI, mais o frete quando é FOB.
                           É esse valor que a alçada avalia na aprovação.
+                          {cobrancaIniciada(capa.delivery_date) && " Entregas a partir de 01/03/2027: a nota do fornecedor soma o IBS/CBS por fora, conforme o regime dele, e, para empresa do regime regular, esse acréscimo vira crédito na entrada."}
                         </span>
                       </div>
                       {pendente === 0 && itens.length > 0 && situacao !== "CANCELLED" && (
