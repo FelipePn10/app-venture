@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v1.19.37] — 2026-12-22
+
 ## Correções
 - **Aprovações e desligamento**: só o administrador passa alçadas, aprovações pendentes e subordinados de outra pessoa, ou indica o substituto dela. O valor da alçada aceita vírgula (10.000,00).
 - **Funcionários e LGPD**: o relatório do titular traz só os dados da pessoa. A anonimização e a exclusão de ausência encerram a delegação ligada a elas. O desligamento pede confirmação, avisando quando a data é futura.
