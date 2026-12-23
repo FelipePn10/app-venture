@@ -172,6 +172,13 @@ export function DanfePrevia({ previa }: { previa: PreviaNFe }): JSX.Element {
           <Campo direita rotulo="Valor do IPI" valor={moeda(t.valor_ipi)} />
           <Campo direita rotulo="Valor total da nota" valor={moeda(t.valor_total_nf)} />
         </div>
+        {t.valor_total_com_tributos != null && (
+          <div className="danfe-linha">
+            <Campo direita rotulo="Valor do IBS" valor={moeda(t.valor_ibs)} />
+            <Campo direita rotulo="Valor da CBS" valor={moeda(t.valor_cbs)} />
+            <Campo direita flex={2} rotulo="Valor total da nota com IBS/CBS" valor={moeda(t.valor_total_com_tributos)} />
+          </div>
+        )}
 
         <h4>Transportador / volumes transportados</h4>
         <div className="danfe-linha">

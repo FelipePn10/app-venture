@@ -784,6 +784,7 @@ select.erp-input { appearance: none; cursor: pointer; padding-right: 26px;
 .erp-nota-acoes .erp-nota-erro { flex-basis: 100%; color: var(--v-err); font-weight: 600; }
 .erp-nota-acoes .erp-nota-botoes { display: flex; gap: 8px; margin-left: auto; }
 .erp-entrada-contas { display: grid; grid-template-columns: minmax(120px, 1.1fr) 68px 68px repeat(3, minmax(0, 1.5fr)); gap: 8px; }
+.erp-entrada-contas.com-ibscbs { grid-template-columns: minmax(120px, 1.1fr) 68px 68px 68px 96px 96px repeat(3, minmax(0, 1.5fr)); }
 .erp-entrada-contas .erp-label { display: block; margin-bottom: 2px; }
 .erp-plano { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .erp-plano-topo { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 12px; align-items: end; }

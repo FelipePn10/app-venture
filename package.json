@@ -1,6 +1,6 @@
 {
   "name": "erp-desktop-frontend",
-  "version": "1.19.36",
+  "version": "1.19.38",
   "private": true,
   "type": "module",
   "scripts": {
@@ -78,6 +78,8 @@
     "audit:grade": "node scripts/audit-grade.mjs",
     "test:treino-banner": "node scripts/test-treino-banner.mjs",
     "test:leitor-folha": "node scripts/test-leitor-folha.mjs",
+    "test:valor-digitado": "node scripts/test-valor-digitado.mjs",
+    "test:reforma-2027": "node scripts/test-reforma-2027.mjs",
     "test:jornada": "node scripts/test-jornada.mjs"
   },
   "dependencies": {

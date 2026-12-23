@@ -1,4 +1,5 @@
 import { divergenciaDaChave, lerChaveNFe } from "@/utils/chaveNFe";
+import { cobrancaIniciada, semPisCofins } from "@/utils/reforma2027";
 import { hojeLocal } from "@/utils/dataLocal";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { type EntradaDocumento, type EntradaManualItem, criarEntradaManual, sugerirItemDaEntrada, type SugestaoItemEntrada } from "@/services/nfeEntradaService";
@@ -166,8 +167,11 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
   const icms = round(itens.reduce((s, it) => s + (it.valor_icms || 0), 0));
   const total = round(produtos + ipi + icmsSt + frete + seguro + outras - desconto);
   const totalRetencoes = temRetencao ? round(Object.values(retencoes).reduce((s, v) => s + (v || 0), 0)) : 0;
+  // De 01/03/2027 em diante o IBS/CBS vem por fora do total da nota e entra no que se paga.
+  const ibsCbsPorFora = cobrancaIniciada(emissao);
+  const ibsCbs = ibsCbsPorFora ? round(itens.reduce((s, it) => s + (it.valor_ibs || 0) + (it.valor_cbs || 0), 0)) : 0;
   // O fornecedor recebe o líquido; cada retenção vira título a recolher.
-  const aPagar = round(total - totalRetencoes);
+  const aPagar = round(total + ibsCbs - totalRetencoes);
   const plano = useMemo(() => calcularPlano(blocos, paraCentavos(aPagar)), [blocos, aPagar]);
   const somaDuplicatasCent = duplicatas.reduce((s, d) => s + paraCentavos(d.valor || 0), 0);
 
@@ -307,7 +311,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
     const esta = (ultimoItem.current[uid] ?? 0) + 1;
     ultimoItem.current[uid] = esta;
     try {
-      const s = await sugerirItemDaEntrada({ supplier_code: supplierCode, item_code: code, uf_emitente: uf || undefined });
+      const s = await sugerirItemDaEntrada({ supplier_code: supplierCode, item_code: code, uf_emitente: uf || undefined, data_emissao: emissao || undefined });
       if (ultimoItem.current[uid] === esta) aplicarSugestao(uid, s);
     } catch { /* A sugestão é só um ponto de partida: sem ela, a pessoa digita da nota. */ }
   }
@@ -341,7 +345,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
     const codigo = l.codigoFornecedor.trim();
     if (!codigo || l.item_code || !supplierCode) return;
     try {
-      const s = await sugerirItemDaEntrada({ supplier_code: supplierCode, codigo_fornecedor: codigo, uf_emitente: uf || undefined });
+      const s = await sugerirItemDaEntrada({ supplier_code: supplierCode, codigo_fornecedor: codigo, uf_emitente: uf || undefined, data_emissao: emissao || undefined });
       if (s.encontrado && s.item_code) { await escolherItem(l.uid, s.item_code); return; }
       setLinha(l.uid, { aviso: `O código ${codigo} ainda não está ligado a um item deste fornecedor: escolha o item e o vínculo fica memorizado.` });
     } catch (e) { setLinha(l.uid, { aviso: errMessage(e, "Não foi possível consultar o código do fornecedor.") }); }
@@ -374,7 +378,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
       if (!/^[123567]\d{3}$/.test(it.cfop)) return `Linha ${n}: o CFOP tem 4 dígitos e começa com 1, 2, 3, 5, 6 ou 7.`;
       if (it.quantity <= 0) return `Linha ${n}: a quantidade precisa ser maior que zero.`;
       if (it.unit_price < 0) return `Linha ${n}: o preço não pode ser negativo.`;
-      if (it.valor_icms < 0 || it.valor_ipi < 0) return `Linha ${n}: ICMS e IPI não podem ser negativos.`;
+      if (it.valor_icms < 0 || it.valor_ipi < 0 || (it.valor_ibs ?? 0) < 0 || (it.valor_cbs ?? 0) < 0) return `Linha ${n}: os impostos não podem ser negativos.`;
       // A base pode passar do valor do item: frete, seguro, outras despesas e o
       // IPI (compra para uso, consumo ou ativo) entram nela.
       if (it.baseIcms < 0) return `Linha ${n}: a base do ICMS não pode ser negativa.`;
@@ -409,7 +413,8 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
           // Só o código novo é memorizado, e só para fornecedor cadastrado.
           lembrar_vinculo: Boolean(supplierCode && it.item_code && it.codigoFornecedor.trim() && it.codigoFornecedor.trim().toUpperCase() !== it.codigoVinculado.trim().toUpperCase()),
           description: it.description, uom: it.uom, cfop: it.cfop, quantity: it.quantity, unit_price: it.unit_price, total_price: it.total_price,
-          valor_icms: it.valor_icms, valor_ipi: it.valor_ipi, plano_contas_id: it.plano_contas_id, centro_custo_id: it.centro_custo_id, warehouse_id: it.warehouse_id,
+          valor_icms: it.valor_icms, valor_ipi: it.valor_ipi,
+          valor_ibs: ibsCbsPorFora ? it.valor_ibs || 0 : 0, valor_cbs: ibsCbsPorFora ? it.valor_cbs || 0 : 0, plano_contas_id: it.plano_contas_id, centro_custo_id: it.centro_custo_id, warehouse_id: it.warehouse_id,
           // Alíquota em fração, derivada do valor: base × alíquota precisa dar o imposto da nota.
           sequence: i + 1, ncm: digitos(it.ncm),
           base_icms: it.valor_icms ? it.baseIcms : 0, aliq_icms: it.valor_icms && it.baseIcms ? it.valor_icms / it.baseIcms : 0,
@@ -532,7 +537,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
             <input id="ent-outras" className="erp-input num" type="number" step="0.01" min="0" value={outras || ""} onChange={(e) => setOutras(Number(e.target.value))} /></div>
           <div className="erp-field erp-c12"><label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
             <input type="checkbox" checked={temRetencao} onChange={(e) => setTemRetencao(e.target.checked)} />Esta nota tem retenção na fonte</label></div>
-          {temRetencao && RETENCOES.map((r) => (
+          {temRetencao && RETENCOES.filter((r) => !(semPisCofins(emissao) && (r.campo === "valor_ret_pis" || r.campo === "valor_ret_cofins") && !retencoes[r.campo])).map((r) => (
             <div key={r.campo} className="erp-field erp-c2"><label className="erp-label" htmlFor={`ent-${r.campo}`}>{r.rotulo}</label>
               <input id={`ent-${r.campo}`} className="erp-input num" type="number" step="0.01" min="0" value={retencoes[r.campo] || ""}
                 onChange={(e) => setRetencoes((x) => ({ ...x, [r.campo]: Number(e.target.value) || 0 }))} /></div>
@@ -574,7 +579,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
                   <tr>
                     <td></td>
                     <td colSpan={10}>
-                      <div className="erp-entrada-contas">
+                      <div className={ibsCbsPorFora ? "erp-entrada-contas com-ibscbs" : "erp-entrada-contas"}>
                         <div><span className="erp-label">Código no fornecedor</span>
                           <input className="erp-cell-input" aria-label={`Código no fornecedor da linha ${idx + 1}`} value={it.codigoFornecedor} maxLength={60} placeholder="Como vem na nota"
                             onChange={(e) => setLinha(it.uid, { codigoFornecedor: e.target.value })}
@@ -590,6 +595,16 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
                         <div><span className="erp-label">IPI %</span>
                           <input className="erp-cell-input num" aria-label={`Alíquota de IPI da linha ${idx + 1}`} type="number" min="0" step="0.01" value={it.aliqIpi || ""}
                             onChange={(e) => setLinha(it.uid, { aliqIpi: Number(e.target.value), ipiManual: false })} /></div>
+                        {ibsCbsPorFora && <>
+                          <div><span className="erp-label">Valor IBS</span>
+                            <input className="erp-cell-input num" aria-label={`Valor do IBS da linha ${idx + 1}`} placeholder="R$" type="number" min="0" step="0.01" value={it.valor_ibs || ""}
+                              title="IBS destacado na nota (estadual + municipal). Vai por fora do total e vira crédito."
+                              onChange={(e) => setLinha(it.uid, { valor_ibs: Number(e.target.value) })} /></div>
+                          <div><span className="erp-label">Valor CBS</span>
+                            <input className="erp-cell-input num" aria-label={`Valor da CBS da linha ${idx + 1}`} placeholder="R$" type="number" min="0" step="0.01" value={it.valor_cbs || ""}
+                              title="CBS destacada na nota. Vai por fora do total e vira crédito."
+                              onChange={(e) => setLinha(it.uid, { valor_cbs: Number(e.target.value) })} /></div>
+                        </>}
                         <div><span className="erp-label">Plano de contas</span>
                           <LookupField value={it.plano_contas_id} loader={loadChartOfAccounts} entityLabel="plano de contas" allowManualCode={false} placeholder="Sugerido na conferência"
                             onChange={(c) => setLinha(it.uid, { plano_contas_id: c ? Number(c) : undefined })} /></div>
@@ -650,7 +665,8 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
         {erro && <div className="erp-nota-erro" role="alert">{erro}</div>}
         <span>Produtos <span className="erp-nota-valor">R$ {money(produtos)}</span></span>
         <span>Total <span className="erp-nota-valor">R$ {money(total)}</span></span>
-        {temRetencao && <span>A pagar ao fornecedor <span className="erp-nota-valor">R$ {money(aPagar)}</span></span>}
+        {ibsCbs > 0 && <span>IBS/CBS por fora <span className="erp-nota-valor">R$ {money(ibsCbs)}</span></span>}
+        {(temRetencao || ibsCbs > 0) && <span>A pagar ao fornecedor <span className="erp-nota-valor">R$ {money(aPagar)}</span></span>}
         <div className="erp-nota-botoes">
           <button type="button" className="erp-btn" onClick={onCancelar} disabled={busy}>Cancelar</button>
           <button type="button" className="erp-btn erp-btn-primary" onClick={() => void salvar()} disabled={busy}>{busy && <span className="erp-spin" />}Lançar e conferir</button>

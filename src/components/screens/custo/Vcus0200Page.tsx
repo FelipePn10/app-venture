@@ -208,8 +208,8 @@ export function Vcus0200Page(): JSX.Element {
                     ["labor_payment_days", "Mão de obra e terceiros"],
                     ["ipi_payment_days", "IPI"],
                     ["icms_payment_days", "ICMS"],
-                    ["pis_payment_days", "PIS"],
-                    ["cofins_payment_days", "COFINS"],
+                    ["pis_payment_days", "PIS (até 02/2027)"],
+                    ["cofins_payment_days", "COFINS (até 02/2027)"],
                   ] as const).map(([campo, rotulo]) => (
                     <div className="erp-field erp-c2" key={campo}>
                       <label className="erp-label">{rotulo} (dias)</label>
@@ -268,7 +268,7 @@ export function Vcus0200Page(): JSX.Element {
                     <div className="erp-field erp-c2"><label className="erp-label">ICMS (%)</label>
                       <input className="erp-input num" type="number" step="any" min="0" max="100" value={sim.icms_pct || ""}
                         onChange={(e) => setSim((p) => ({ ...p, icms_pct: Number(e.target.value) }))} /></div>
-                    <div className="erp-field erp-c2"><label className="erp-label">PIS/COFINS (%)</label>
+                    <div className="erp-field erp-c2"><label className="erp-label" title="A partir de 01/03/2027 não há PIS/COFINS: use 0. Se o preço de venda já embute o IBS/CBS, informe aqui o percentual deles.">PIS/COFINS (%) — 2027: IBS/CBS embutidos</label>
                       <input className="erp-input num" type="number" step="any" min="0" max="100" value={sim.pis_cofins_pct || ""}
                         onChange={(e) => setSim((p) => ({ ...p, pis_cofins_pct: Number(e.target.value) }))} /></div>
                     <div className="erp-field erp-c2"><label className="erp-label">Comissão (%)</label>

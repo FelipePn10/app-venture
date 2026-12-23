@@ -27,6 +27,7 @@ import { FORMAS_DE_PAGAMENTO, FORMA_PAGAMENTO_LABELS } from "@/services/financia
 import { getDadosFiscaisDoFornecedor } from "@/services/supplierService";
 import { codigoDaCondicao } from "@/services/customerService";
 import { CuidadosDosItens } from "@/components/system/CuidadosDosItens";
+import { mostraTributoAntigo, totalComIBSCBS, valorAPagarDoItem } from "@/utils/reforma2027";
 
 type FeedbackState = { type: "success" | "error" | "info"; message: string } | null;
 type Aba = "itens" | "financeiro" | "divergencias" | "nota";
@@ -158,12 +159,14 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
   const editavel = (status === "PENDING" || status === "CONFERRED") && !parcelasTravadas;
   const cancelavel = status === "PENDING" || status === "CONFERRED" || status === "APPROVED";
   const retencoesCent = paraCentavos(doc.total_retencoes);
+  // vNFTot: de 01/03/2027 o IBS/CBS/IS do fornecedor vem por fora do valor da nota.
+  const totalNota = totalComIBSCBS(doc.valor_total, doc, doc.data_emissao);
 
   // O que a nota deve ao fornecedor e quanto disso cabe a cada plano, a partir
   // da classificação ATUAL da tela (mesma conta da aprovação no backend).
   const financeiro = useMemo(() => planoFinanceiro(doc.itens.map((it, i) => ({
-    plano: itens[i]?.plano, cc: itens[i]?.cc, valorContabil: it.valor_contabil, geraFinanceiro: it.gera_financeiro,
-  })), retencoesCent), [doc.itens, itens, retencoesCent]);
+    plano: itens[i]?.plano, cc: itens[i]?.cc, valorContabil: valorAPagarDoItem(it, doc.data_emissao), geraFinanceiro: it.gera_financeiro,
+  })), retencoesCent), [doc.itens, itens, retencoesCent, doc.data_emissao]);
   const alvos = financeiro.alvos;
   const aPagarCent = financeiro.aPagarCent;
   const contas = useMemo(() => chavesOrdenadas(alvos), [alvos]);
@@ -173,10 +176,10 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
   // parcela 1 toda em EPI); refazer a proporção ao abrir a nota a apagaria.
   const assinaturaGravada = useMemo(() => {
     const t = planoFinanceiro(doc.itens.map((it) => ({
-      plano: it.plano_contas_id, cc: it.centro_custo_id, valorContabil: it.valor_contabil, geraFinanceiro: it.gera_financeiro,
+      plano: it.plano_contas_id, cc: it.centro_custo_id, valorContabil: valorAPagarDoItem(it, doc.data_emissao), geraFinanceiro: it.gera_financeiro,
     })), retencoesCent).alvos;
     return chavesOrdenadas(t).map((k) => `${k}=${t.get(k)}`).join("|");
-  }, [doc.itens, retencoesCent]);
+  }, [doc.itens, retencoesCent, doc.data_emissao]);
 
   // Classificação mudou e o usuário não mexeu na distribuição: refaz a proporção.
   useEffect(() => {
@@ -524,7 +527,8 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
         <div className="erp-metric"><div className="erp-metric-label">Fornecedor no cadastro</div><div className="erp-metric-value" style={{ fontSize: 14 }}>{doc.supplier_code ? `${doc.supplier_code} — ${doc.supplier_name ?? ""}` : <span style={{ color: "#b45309" }}>não cadastrado</span>}</div>
           {!doc.supplier_code && (status === "PENDING" || status === "CONFERRED") && <button className="erp-btn erp-btn-sm erp-btn-primary" style={{ marginTop: 4 }} onClick={() => void cadastrarFornecedor()} disabled={busy}
             title="Cria o fornecedor com o CNPJ, a IE e o endereço do XML e liga a nota a ele">Cadastrar da nota</button>}</div>
-        <div className="erp-metric"><div className="erp-metric-label">Total da nota</div><div className="erp-metric-value">R$ {money(doc.valor_total)}</div>
+        <div className="erp-metric"><div className="erp-metric-label">Total da nota</div><div className="erp-metric-value">R$ {money(totalNota)}</div>
+          {totalNota !== doc.valor_total && <small>produtos e demais R$ {money(doc.valor_total)} + IBS/CBS por fora</small>}
           {doc.total_retencoes > 0 && <small>retenções R$ {money(doc.total_retencoes)} · a pagar R$ {moneyCent(aPagarCent)}</small>}</div>
         <div className="erp-metric"><div className="erp-metric-label">Conciliados</div><div className="erp-metric-value">{itens.length - naoConciliados}/{itens.length}</div></div>
         <div className="erp-metric"><div className="erp-metric-label">Com plano de contas</div><div className="erp-metric-value">{itens.length - semPlano}/{itens.length}</div></div>
@@ -1004,9 +1008,10 @@ export function EntradaDocumentoView({ doc, onChange, onFeedback, onFechar }: Pr
               ["IE emitente", doc.ie_emitente || "—"], ["Destinatário (CNPJ)", doc.cnpj_destinatario || "—"],
               ["Produtos", money(doc.valor_produtos)], ["Frete", money(doc.valor_frete)], ["Seguro", money(doc.valor_seguro)],
               ["Outras despesas", money(doc.valor_outras)], ["Desconto", money(doc.valor_desconto)], ["IPI", money(doc.valor_ipi)],
-              ["ICMS", money(doc.valor_icms)], ["ICMS-ST", money(doc.valor_icms_st)], ["PIS", money(doc.valor_pis)], ["COFINS", money(doc.valor_cofins)],
+              ["ICMS", money(doc.valor_icms)], ["ICMS-ST", money(doc.valor_icms_st)],
+              ...(mostraTributoAntigo(doc.data_emissao, doc.valor_pis, doc.valor_cofins) ? [["PIS", money(doc.valor_pis)], ["COFINS", money(doc.valor_cofins)]] : []),
               ["IBS", money(doc.valor_ibs)], ["CBS", money(doc.valor_cbs)], ["Imposto seletivo", money(doc.valor_is)],
-              ["Total da nota", money(doc.valor_total)], ["Retenções", money(doc.total_retencoes)], ["A pagar ao fornecedor", money(doc.valor_a_pagar)],
+              ["Total da nota", money(totalNota)], ["Retenções", money(doc.total_retencoes)], ["A pagar ao fornecedor", money(doc.valor_a_pagar)],
               ["Modalidade do frete", doc.modalidade_frete ?? "—"],
               ["Pedido de compra", doc.purchase_order_code ? String(doc.purchase_order_code) : "—"],
               ["Situação", ROTULO_STATUS_ENTRADA[status] ?? status], ["Estoque", doc.stock_status ? ROTULO_ESTOQUE[doc.stock_status] ?? doc.stock_status : "—"],

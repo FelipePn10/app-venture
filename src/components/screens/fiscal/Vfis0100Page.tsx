@@ -1,3 +1,4 @@
+import { ehNaoEncontrado } from "@/utils/erroHttp";
 import { useState, useCallback, useEffect } from "react";
 import {
   type FiscalConfig,
@@ -88,7 +89,10 @@ export function Vfis0100Page(): JSX.Element {
       setForm({ ...EMPTY, ...cfg });
       if (cfg.brand_color && BRAND_COLOR_PATTERN.test(cfg.brand_color)) setBrandColor(cfg.brand_color.toUpperCase());
     } catch (e) {
-      setFeedback({ type: "error", message: errMessage(e, "Falha ao carregar a configuração fiscal.") });
+      // Primeira configuração: ainda não há o que carregar, não é erro.
+      setFeedback(ehNaoEncontrado(e)
+        ? { type: "info", message: "A empresa ainda não tem configuração fiscal: preencha os campos e salve." }
+        : { type: "error", message: errMessage(e, "Falha ao carregar a configuração fiscal.") });
     } finally {
       setIsLoading(false);
     }
@@ -373,7 +377,7 @@ export function Vfis0100Page(): JSX.Element {
                   onChange={(e) => setNum("vencimento_ipi_dia", e.target.value)} />
               </div>
               <div className="erp-field erp-c2">
-                <label className="erp-label">Venc. PIS/COFINS (dia)</label>
+                <label className="erp-label" title="Só para as apurações até 02/2027. O IBS e a CBS a partir de 03/2027 vencem no último dia útil do mês seguinte, pela lei.">Venc. PIS/COFINS (dia, até 02/2027)</label>
                 <input className="erp-input num" type="number" value={form.vencimento_pis_cofins_dia}
                   onChange={(e) => setNum("vencimento_pis_cofins_dia", e.target.value)} />
               </div>

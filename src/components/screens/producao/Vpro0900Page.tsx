@@ -15,7 +15,7 @@ import { ExportButton } from "@/components/ui/ExportButton";
 import { LookupField } from "@/components/ui/LookupField";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { pedirTexto } from "@/components/ui/dialogos";
-import { loadCostCentersById, loadCustomers, loadEmployeesById, loadItems, loadMachinesById, loadProjects, loadWarehouses } from "@/services/lookups";
+import { loadCostCentersById, loadCustomers, loadEmployees, loadItems, loadMachinesById, loadProjects, loadWarehouses } from "@/services/lookups";
 import { type Aba, Abas, Aviso, Cabecalho, Progresso, Rodape, Selo, Vazio } from "../planejamento/planUi";
 import { data, duracao, normalizar, num, situacaoOF } from "../planejamento/planFormat";
 import { useAcao } from "../planejamento/planHooks";
@@ -246,7 +246,11 @@ export function Vpro0900Page(): JSX.Element {
     const gravado = await appointProduction({ ...app, production_order_id: id });
     setApp((x) => ({ ...x, pin: "", crew: [] }));
     const avisos = gravado.warnings?.length ? ` Atenção: ${gravado.warnings.join("; ")}.` : "";
-    await recarregar(); setFeedback({ type: avisos ? "error" : "success", message: `Apontamento registrado: os materiais com baixa automática saíram do estoque e o custo da ordem foi atualizado.${avisos}` });
+    // Só afirma a saída do estoque quando a OF tem material de baixa automática.
+    const baixa = linhasMat.some((l) => l.automatica)
+      ? "os materiais com baixa automática saíram do estoque e o custo da ordem foi atualizado"
+      : "o material desta OF é de baixa manual — lance a saída na aba Materiais";
+    await recarregar(); setFeedback({ type: avisos ? "error" : "success", message: `Apontamento registrado: ${baixa}.${avisos}` });
   }); };
   const consumir = () => { const id = of?.id; if (!id) return; void run(async () => {
     if (!cons.item_code || !cons.consumed_qty) { setFeedback({ type: "error", message: "Escolha o insumo e a quantidade." }); return; }
@@ -556,7 +560,7 @@ export function Vpro0900Page(): JSX.Element {
                 <div className="erp-field erp-c6"><label className="erp-label">Centro de custo</label>
                   <LookupField value={nova.cost_center_id || undefined} loader={loadCostCentersById} entityLabel="centro de custo" clearable onChange={(c) => setNova((p) => ({ ...p, cost_center_id: c ? Number(c) : null }))} /></div>
                 <div className="erp-field erp-c6"><label className="erp-label">Responsável (PCP)</label>
-                  <LookupField value={nova.employee_id || undefined} loader={loadEmployeesById} entityLabel="funcionário" clearable placeholder="O planejador do item" onChange={(c) => setNova((p) => ({ ...p, employee_id: c ? Number(c) : null }))} />
+                  <LookupField value={nova.employee_id || undefined} loader={loadEmployees} entityLabel="funcionário" clearable placeholder="O planejador do item" onChange={(c) => setNova((p) => ({ ...p, employee_id: c ? Number(c) : null }))} />
                   <span className="erp-hint">Em branco, fica o planejador do item. No desligamento, a OF aberta aparece para passar a outro.</span></div>
                 <div className="erp-field erp-c6"><label className="erp-label" htmlFor="nova-prio">Prioridade</label>
                   <select id="nova-prio" className="erp-input" value={nova.priority ?? "NORMAL"} onChange={(e) => setNova((p) => ({ ...p, priority: e.target.value }))}>

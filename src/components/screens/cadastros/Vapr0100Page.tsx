@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { valorDigitado } from "@/utils/valorDigitado";
 import {
   type DelegacaoAprovacao, type NivelAprovacao, type PoliticaAprovacao, type SolicitacaoAprovacao,
   aprovarSolicitacao, cancelarDelegacao, criarDelegacao, listarDelegacoes, listarPoliticasAprovacao, listarSolicitacoes, obterSolicitacao,
@@ -32,7 +33,7 @@ const ROTULO_EVENTO: Record<string, string> = {
 
 type NivelForm = { valor_ate: string; aprovador: string; substituto?: string };
 const nivelParaForm = (n: NivelAprovacao): NivelForm => ({
-  valor_ate: n.valor_ate == null ? "" : String(n.valor_ate),
+  valor_ate: n.valor_ate == null || n.valor_ate === "" ? "" : Number(n.valor_ate).toFixed(2).replace(".", ","),
   aprovador: n.gestor ? "gestor" : n.perfil_id ? `perfil:${n.perfil_id}` : n.user_id ? `usuario:${n.user_id}` : "",
   substituto: n.gestor && n.perfil_id ? String(n.perfil_id) : "",
 });
@@ -101,10 +102,12 @@ export function Vapr0100Page(): JSX.Element {
 
   async function gravarPolitica(tipo: string) {
     const e = edicao[tipo];
+    const ruim = e.niveis.find((n) => Number.isNaN(valorDigitado(n.valor_ate)));
+    if (ruim) { setFeedback({ type: "error", message: `Valor "${ruim.valor_ate}" inválido: digite como 10.000,00 (vazio só no último nível, sem teto).` }); return; }
     const niveis: NivelAprovacao[] = e.niveis.map((n) => {
       const [kind, id] = n.aprovador.split(":");
       return {
-        valor_ate: n.valor_ate.trim() === "" ? null : Number(n.valor_ate.replace(",", ".")),
+        valor_ate: valorDigitado(n.valor_ate),
         perfil_id: kind === "perfil" ? Number(id) : kind === "gestor" && n.substituto ? Number(n.substituto) : null,
         user_id: kind === "usuario" ? id : null,
         gestor: kind === "gestor",

@@ -12,7 +12,7 @@ export interface NcmTaxTable {
   cst_pis: string;
   cst_cofins: string;
   cst_ipi: string;
-  /** Produto com industrialização incentivada na Zona Franca de Manaus: mantém o IPI a partir de 2027. */
+  /** Produto com industrialização incentivada na Zona Franca de Manaus: mantém o IPI a partir de 01/03/2027. */
   ipi_mantido_zfm?: boolean;
   description?: string;
   is_active?: boolean;

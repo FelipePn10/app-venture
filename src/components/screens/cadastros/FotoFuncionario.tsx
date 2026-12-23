@@ -10,13 +10,19 @@ export function FotoFuncionario({ code, nome, onErro }: { code: number; nome: st
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const mostrar = (b: Blob | null) => setUrl((antigo) => { if (antigo) URL.revokeObjectURL(antigo); return b ? URL.createObjectURL(b) : null; });
+  // O endereço vive num ref: o cleanup do desmontar não roda o updater do setState.
+  const atual = useRef<string | null>(null);
+  const mostrar = (b: Blob | null) => {
+    if (atual.current) URL.revokeObjectURL(atual.current);
+    atual.current = b ? URL.createObjectURL(b) : null;
+    setUrl(atual.current);
+  };
   useEffect(() => {
     let vivo = true;
     getFoto(code).then((b) => { if (vivo) mostrar(b); }).catch(() => { if (vivo) mostrar(null); });
     return () => { vivo = false; };
   }, [code]);
-  useEffect(() => () => { setUrl((u) => { if (u) URL.revokeObjectURL(u); return null; }); }, []);
+  useEffect(() => () => { if (atual.current) URL.revokeObjectURL(atual.current); }, []);
 
   const escolher = async (f: File | undefined) => {
     if (!f) return;
