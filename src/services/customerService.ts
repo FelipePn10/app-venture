@@ -1,3 +1,4 @@
+import { limparDocumento } from "@/utils/validation";
 import { httpClient, parseStr, parseNum, parseBool, unwrapArray, unwrapObject, type Obj } from '@/services/fiscalShared';
 import { downloadBlob } from '@/services/fileDownload';
 
@@ -333,7 +334,7 @@ function parseSuggestion(data: unknown): CreditSuggestion {
 export async function suggestCredit(arg: { code: number } | { document_type: string; document: string }): Promise<CreditSuggestion> {
   const { data } = 'code' in arg
     ? await httpClient.get(`${BASE}/${arg.code}/credit-suggestion`)
-    : await httpClient.get(`${BASE}/credit-suggestion`, { params: { document_type: arg.document_type, document: arg.document.replace(/\D/g, '') } });
+    : await httpClient.get(`${BASE}/credit-suggestion`, { params: { document_type: arg.document_type, document: limparDocumento(arg.document) } });
   return parseSuggestion(data);
 }
 
@@ -490,7 +491,7 @@ export interface CnpjLookup {
 
 /** Auto-fill: consulta a Receita pelo CNPJ para pré-preencher o cadastro. */
 export async function lookupCnpj(cnpj: string): Promise<CnpjLookup> {
-  const digits = cnpj.replace(/\D/g, '');
+  const digits = limparDocumento(cnpj);
   const { data } = await httpClient.get(`/api/cnpj/${digits}`);
   const root = unwrapObject(data);
   const o = unwrapObject(root['data'] ?? root);

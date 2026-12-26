@@ -250,23 +250,106 @@ export async function abrirCapaDoChamado(callCode: number, dto: { call_item_code
 
 export type SituacaoRecuperacao = 'RECLAMADA' | 'ACEITA' | 'RECUSADA' | 'RECUPERADA';
 export const ROTULO_RECUPERACAO: Record<SituacaoRecuperacao, string> = { RECLAMADA: 'Reclamada', ACEITA: 'Aceita', RECUSADA: 'Recusada', RECUPERADA: 'Recuperada' };
-export const ROTULO_FORMA: Record<string, string> = { NOTA_CREDITO: 'Nota de crédito', DEBITO: 'Débito em título', REPOSICAO: 'Reposição da peça', DESCONTO: 'Desconto em compra' };
+export const ROTULO_FORMA: Record<string, string> = { NOTA_CREDITO: 'Nota de crédito', DEBITO: 'Débito em título', REPOSICAO: 'Reposição da peça', DESCONTO: 'Desconto em compra', DEVOLUCAO: 'Devolução de compra' };
+/** O que o usuário registra à mão: a devolução de compra quita a reclamação sozinha, pela nota de devolução. */
+export const FORMAS_DO_RESSARCIMENTO = ['NOTA_CREDITO', 'DEBITO', 'REPOSICAO', 'DESCONTO'] as const;
+export type OrigemReclamacao = 'GARANTIA' | 'DOCA' | 'INSPECAO' | 'TRANSPORTE';
+export const ROTULO_ORIGEM: Record<OrigemReclamacao, string> = { GARANTIA: 'Garantia (OS)', DOCA: 'Recebimento', INSPECAO: 'Inspeção', TRANSPORTE: 'Transportadora' };
+export const ROTULO_EXIGENCIA: Record<string, string> = {
+  TROCA: 'Troca do material', DEVOLUCAO_CREDITO: 'Devolução com crédito', ABATIMENTO: 'Abatimento no título', RESSARCIMENTO: 'Ressarcimento do prejuízo',
+};
+export interface DivergenciaReclamada {
+  id: number; purchase_order_item_code?: number; item_code: number; item_nome?: string; unidade?: string; tipo: string;
+  esperado: Num; encontrado: Num; quantidade: Num; preco_unitario: Num; valor: Num; observacao?: string; lote?: string; registrada_em: string;
+}
+export interface DivergenciaLivre extends DivergenciaReclamada {
+  purchase_order_code: number; purchase_order_number: number; supplier_code: number; fornecedor_nome?: string;
+}
+export interface ProvaDaReclamacao {
+  id?: number; arquivo_id: string; nome: string; tipo_conteudo: string; tipo: string; legenda?: string;
+  /** CONFERENCIA (foto tirada na doca) ou RECLAMACAO (juntada aqui). */
+  origem: string; purchase_order_item_code?: number; criado_em: string;
+}
 export interface Recuperacao {
   id: number; numero: number; supplier_code: number; fornecedor_nome?: string; os_id?: number; os_numero?: number; call_code?: number; call_number?: number;
   item_code?: string; item_nome?: string; capa_id?: number; motivo: string; valor_reclamado: Num; valor_recuperado: Num; situacao: SituacaoRecuperacao;
   forma?: string; documento?: string; resposta?: string; recuperado_em?: string; created_at: string;
+  origem: OrigemReclamacao; purchase_order_code?: number; purchase_order_number?: number; exigencia?: string;
+  prazo_resposta?: string; enviada_em?: string; vencida: boolean;
+  divergencias?: DivergenciaReclamada[]; provas?: ProvaDaReclamacao[];
+  /** Para onde foi o ressarcimento em dinheiro: título a pagar abatido ou crédito a receber do fornecedor. */
+  abatimentos?: AbatimentoDaReclamacao[];
+  /** Tratamento da recusa do fornecedor. */
+  desfecho?: DesfechoDaRecusa; contestacoes: number; origem_recuperacao_id?: number; origem_numero?: number;
+  shipping_carrier_id?: number; transportadora_sugerida?: number; tratativas?: TratativaDaRecusa[];
 }
-export async function listarRecuperacoes(f: { situacao?: string; fornecedor?: number; os?: number } = {}): Promise<Recuperacao[]> {
+export type DesfechoDaRecusa = 'FORNECEDOR_COM_RAZAO' | 'PERDA_ASSUMIDA' | 'TRANSPORTADORA';
+export type TipoDeTratamento = 'CONTESTACAO' | DesfechoDaRecusa;
+export const ROTULO_TRATAMENTO: Record<TipoDeTratamento, string> = {
+  CONTESTACAO: 'Contestação', FORNECEDOR_COM_RAZAO: 'O fornecedor tinha razão', PERDA_ASSUMIDA: 'Perda assumida pela empresa', TRANSPORTADORA: 'Cobrada da transportadora',
+};
+export const CAUSAS_DA_RAZAO: Record<string, string> = {
+  CONFERENCIA: 'Erro na conferência do recebimento', TRANSPORTE: 'Avaria no transporte, sem culpa do fornecedor',
+  PEDIDO: 'Pedido de compra errado', CADASTRO: 'Cadastro do item errado', OUTRO: 'Outro motivo',
+};
+/** Contestações permitidas antes de a empresa decidir o desfecho. */
+export const MAX_CONTESTACOES = 2;
+export interface TratativaDaRecusa {
+  id: number; tipo: TipoDeTratamento; causa?: string; texto: string; resposta_anterior?: string; prazo?: string; valor?: Num; reclamacao_gerada?: number; em: string;
+}
+export async function tratarRecusa(id: number, dto: { tipo: TipoDeTratamento; causa?: string; texto: string; prazo?: string; shipping_carrier_id?: number }): Promise<Recuperacao> {
+  const { data } = await httpClient.post(`${BASE}/recuperacoes/${id}/tratamento`, dto);
+  return data as Recuperacao;
+}
+/** TITULO/CREDITO: ressarcimento em dinheiro; DEVOLUCAO: a devolução de compra cobriu o material; DESCONTADO_NA_DEVOLUCAO: a devolução deixou de abater o que já tinha sido ressarcido. */
+export interface AbatimentoDaReclamacao { tipo: 'TITULO' | 'CREDITO' | 'DEVOLUCAO' | 'DESCONTADO_NA_DEVOLUCAO'; documento: string; vencimento?: string; valor: Num; quitou_titulo: boolean; em: string }
+export async function listarRecuperacoes(f: { situacao?: string; fornecedor?: number; os?: number; origem?: string; pedido?: number; vencidas?: boolean } = {}): Promise<Recuperacao[]> {
   const params: Record<string, string> = {};
   if (f.situacao) params.situacao = f.situacao;
   if (f.fornecedor) params.fornecedor = String(f.fornecedor);
   if (f.os) params.os = String(f.os);
+  if (f.origem) params.origem = f.origem;
+  if (f.pedido) params.pedido = String(f.pedido);
+  if (f.vencidas) params.vencidas = 'true';
   const { data } = await httpClient.get(`${BASE}/recuperacoes`, { params });
   return (data ?? []) as Recuperacao[];
 }
-export async function abrirRecuperacao(dto: { supplier_code: number; os_id?: number; call_code?: number; motivo: string; valor_reclamado: string }): Promise<Recuperacao> {
+export async function obterRecuperacao(id: number): Promise<Recuperacao> {
+  const { data } = await httpClient.get(`${BASE}/recuperacoes/${id}`);
+  return data as Recuperacao;
+}
+export async function abrirRecuperacao(dto: { supplier_code: number; os_id?: number; call_code?: number; motivo: string; valor_reclamado: string; exigencia?: string; prazo_dias?: number }): Promise<Recuperacao> {
   const { data } = await httpClient.post(`${BASE}/recuperacoes`, dto);
   return data as Recuperacao;
+}
+/** Reclamação das divergências da doca (mesmo pedido e fornecedor). */
+export async function abrirReclamacaoDaDoca(dto: { divergence_ids: number[]; exigencia: string; motivo?: string; prazo_dias?: number }): Promise<Recuperacao> {
+  const { data } = await httpClient.post(`${BASE}/recuperacoes/doca`, dto);
+  return data as Recuperacao;
+}
+export async function divergenciasLivres(f: { pedido?: number; fornecedor?: number } = {}): Promise<DivergenciaLivre[]> {
+  const params: Record<string, string> = {};
+  if (f.pedido) params.pedido = String(f.pedido);
+  if (f.fornecedor) params.fornecedor = String(f.fornecedor);
+  const { data } = await httpClient.get(`${BASE}/recuperacoes/divergencias-livres`, { params });
+  return (data ?? []) as DivergenciaLivre[];
+}
+export async function juntarProva(id: number, arquivoId: string, legenda?: string): Promise<Recuperacao> {
+  const { data } = await httpClient.post(`${BASE}/recuperacoes/${id}/provas`, { arquivo_id: arquivoId, legenda });
+  return data as Recuperacao;
+}
+export async function tirarProva(id: number, prova: number): Promise<Recuperacao> {
+  const { data } = await httpClient.delete(`${BASE}/recuperacoes/${id}/provas/${prova}`);
+  return data as Recuperacao;
+}
+export const urlProva = (id: number, arquivoId: string) => `${BASE}/recuperacoes/${id}/provas/${arquivoId}/download`;
+export async function marcarEnviada(id: number): Promise<Recuperacao> {
+  const { data } = await httpClient.post(`${BASE}/recuperacoes/${id}/enviada`, {});
+  return data as Recuperacao;
+}
+export async function pdfDaReclamacao(id: number): Promise<Blob> {
+  const { data } = await httpClient.get(`${BASE}/recuperacoes/${id}/pdf`, { responseType: 'blob', timeout: 120_000 });
+  return data as Blob;
 }
 export async function mudarRecuperacao(id: number, dto: { situacao: string; resposta?: string; valor_recuperado?: string; forma?: string; documento?: string; recuperado_em?: string }): Promise<Recuperacao> {
   const { data } = await httpClient.post(`${BASE}/recuperacoes/${id}/situacao`, dto);

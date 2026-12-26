@@ -1,3 +1,4 @@
+import { limparDocumento } from "@/utils/validation";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { PreviaNFe, PreviaParteNFe } from "@/services/nfeService";
@@ -5,7 +6,7 @@ import { chaveEmGrupos, documentoComMascara } from "@/utils/documentoFiscal";
 
 /** A nota referenciada pelo número e série que a chave carrega: "NF-e 17242, série 2". */
 const notaPelaChave = (chave: string): string => {
-  const d = chave.replace(/\D/g, "");
+  const d = limparDocumento(chave);
   return d.length === 44 ? `NF-e ${Number(d.slice(25, 34))}, série ${Number(d.slice(22, 25))}` : chaveEmGrupos(chave);
 };
 

@@ -9,7 +9,7 @@ export interface Instrumento {
   status: 'ATIVO' | 'BLOQUEADO' | 'BAIXADO'; motivo_status?: string; ultima_calibracao?: string; proxima_calibracao?: string;
 }
 export interface Calibracao {
-  id: number; data: string; executor: 'INTERNO' | 'EXTERNO'; laboratorio?: string; certificado?: string; erro_encontrado?: number;
+  id: number; data: string; executor: 'INTERNO' | 'EXTERNO'; laboratorio?: string; supplier_code?: number; supplier_name?: string; certificado?: string; erro_encontrado?: number;
   incerteza?: number; ema?: number; resultado: 'APROVADO' | 'REPROVADO'; ajustado: boolean; proxima?: string; observacoes?: string;
 }
 export interface Impacto { lote_id: number; lote_numero: number; item_code: number; status: string; decisao?: string; medicoes: number; ultima_medicao: string; }
@@ -18,7 +18,7 @@ export interface InstrumentoDTO {
   resolucao?: string; ema?: string; unidade?: string; localizacao?: string; frequencia_dias: number;
 }
 export interface CalibracaoDTO {
-  data: string; executor: string; laboratorio?: string; certificado?: string; erro_encontrado?: string; incerteza?: string;
+  data: string; executor: string; laboratorio?: string; supplier_code?: number; certificado?: string; erro_encontrado?: string; incerteza?: string;
   resultado?: string; ajustado: boolean; observacoes?: string;
 }
 

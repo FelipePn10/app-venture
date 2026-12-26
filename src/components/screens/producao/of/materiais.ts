@@ -21,6 +21,13 @@ export interface MaterialDaOF {
   /** O que as OFs que começam antes vão consumir. */
   comprometido: number;
   faltaSaldo: number;
+  /** A caminho: saldo dos pedidos de compra aprovados. */
+  aCaminho: number;
+  /** Primeira entrega prevista dos pedidos (AAAA-MM-DD). */
+  chegada?: string;
+  pedidoDaChegada?: number;
+  /** Já chegou e está parado na inspeção. */
+  naInspecao: number;
   situacao: MaterialAvailabilityStatus;
   automatica: boolean;
   almoxarifado?: number;
@@ -50,6 +57,10 @@ export function materiaisDaOF(materiais: MaterialDTO[], disponibilidade: Materia
         reservado: l?.reserved_for_order ?? 0,
         comprometido: l?.committed_earlier ?? 0,
         faltaSaldo: l?.shortage ?? 0,
+        aCaminho: l?.incoming_purchase ?? 0,
+        chegada: l?.next_arrival,
+        pedidoDaChegada: l?.next_arrival_order,
+        naInspecao: l?.in_inspection ?? 0,
         situacao: l?.status ?? "COMPLETA",
         automatica: !!m.automatic_issue,
         almoxarifado: m.warehouse_id,
@@ -71,4 +82,29 @@ export function etapaAtual(ordenadas: OperationDTO[]): OperationDTO | undefined 
     ?? ordenadas.find((o) => o.can_start)
     ?? ordenadas.find((o) => o.status === "PENDING")
     ?? ordenadas[ordenadas.length - 1];
+}
+
+/**
+ * O que a falta de estoque espera: material parado na inspeção e compra a
+ * caminho. "Atrasa" quando a primeira chegada é depois do início da OF.
+ */
+export function socorroDaFalta(l: MaterialDaOF, inicio?: string | null, hoje: string = new Date().toLocaleDateString("sv-SE")): { texto: string; tom: "ok" | "warn" | "danger" }[] {
+  if (l.falta <= 0 || l.faltaSaldo <= 0) return [];
+  const out: { texto: string; tom: "ok" | "warn" | "danger" }[] = [];
+  if (l.naInspecao > 0) out.push({ texto: `${fmt(l.naInspecao)} na inspeção`, tom: "warn" });
+  if (l.aCaminho > 0) {
+    const vencida = !!(l.chegada && l.chegada < hoje);
+    const atrasa = !vencida && !!(l.chegada && inicio && l.chegada > inicio.slice(0, 10));
+    const cobre = l.aCaminho + l.naInspecao >= l.faltaSaldo;
+    const dia = l.chegada ? l.chegada.split("-").reverse().join("/") : "";
+    const pedido = l.pedidoDaChegada ? ` pelo pedido ${l.pedidoDaChegada}` : "";
+    const quando = !l.chegada ? "" : vencida ? `${pedido} · previsão vencida em ${dia}` : `${pedido} · chega ${dia}`;
+    out.push({ texto: `${fmt(l.aCaminho)} a caminho${quando}${atrasa ? " (depois do início)" : ""}${cobre ? "" : " (não cobre a falta)"}`, tom: vencida || atrasa || !cobre ? "danger" : "ok" });
+  }
+  if (l.naInspecao <= 0 && l.aCaminho <= 0) out.push({ texto: "sem compra a caminho", tom: "danger" });
+  return out;
+}
+
+function fmt(n: number): string {
+  return n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 }

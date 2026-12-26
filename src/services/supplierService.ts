@@ -1,3 +1,4 @@
+import { limparDocumento } from "@/utils/validation";
 import { httpClient, parseStr, parseNum, parseBool, currentUserId, unwrapArray, unwrapObject, type Obj } from '@/services/fiscalShared';
 import { downloadBlob } from '@/services/fileDownload';
 
@@ -92,7 +93,8 @@ export interface EnterpriseLinkDTO {
   id?: number;
   supplier_code?: number;
   enterprise_code: number;
-  financial_account?: number;
+  /** Código contábil do plano de contas (ex.: 2.1.01). */
+  financial_account?: string;
   ipi?: boolean;
   default_invoice_type_id?: number;
   purchase_price_table_id?: number;
@@ -171,7 +173,7 @@ function parseEnterprise(raw: unknown): EnterpriseLinkDTO {
     id: parseNum(o, 'id', 'ID'),
     supplier_code: parseNum(o, 'supplier_code', 'SupplierCode') || undefined,
     enterprise_code: parseNum(o, 'enterprise_code', 'EnterpriseCode'),
-    financial_account: parseNum(o, 'financial_account', 'FinancialAccount') || undefined,
+    financial_account: parseStr(o, 'financial_account', 'FinancialAccount') || undefined,
     ipi: parseBool(o, 'applies_ipi', 'AppliesIPI'),
     default_invoice_type_id: parseNum(o, 'default_invoice_type_id', 'DefaultInvoiceTypeID') || undefined,
     purchase_price_table_id: parseNum(o, 'purchase_price_table_id', 'PurchasePriceTableID') || undefined,
@@ -210,7 +212,7 @@ export async function getDadosFiscaisDoFornecedor(code: number): Promise<{ docum
   const enderecos = Array.isArray(f.addresses) ? f.addresses as Array<{ uf?: string; is_default?: boolean }> : [];
   const principal = enderecos.find((e) => e.is_default && e.uf) ?? enderecos.find((e) => e.uf);
   return {
-    documento: String(f.document_number ?? "").replace(/\D/g, ""), nome: String(f.name ?? ""), ie: String(f.state_registration ?? ""),
+    documento: limparDocumento(String(f.document_number ?? "")), nome: String(f.name ?? ""), ie: String(f.state_registration ?? ""),
     uf: (principal?.uf ?? "").trim().toUpperCase(), inativo: f.is_active === false,
     condicaoId: parseNum(f, 'payment_condition_id', 'PaymentConditionID') || undefined,
   };
@@ -220,9 +222,11 @@ export async function createSupplier(dto: SupplierDTO): Promise<SupplierDTO> {
   const { data } = await httpClient.post(BASE, { created_by: currentUserId(), ...dto });
   return parseSupplier(data);
 }
-export async function updateSupplier(dto: SupplierDTO): Promise<SupplierDTO> {
+export async function updateSupplier(dto: SupplierDTO): Promise<SupplierDTO & { avisos?: string[] }> {
   const { data } = await httpClient.put(BASE, dto);
-  return parseSupplier(data);
+  const o = unwrapObject(data);
+  // Avisos: o que segue aberto ao inativar (título a pagar, reclamação), sem impedir.
+  return { ...parseSupplier(data), avisos: Array.isArray(o['avisos']) ? (o['avisos'] as string[]) : [] };
 }
 /** `scope`: o que o bloqueio impede (TUDO, PEDIDO, RECEBIMENTO, PAGAMENTO). */
 export async function blockSupplier(code: number, reason?: string, scope = 'TUDO'): Promise<void> {
@@ -342,6 +346,10 @@ export interface SupplierBankAccountDTO {
   pix_key_type?: string;
   pix_key?: string;
   is_default: boolean;
+  /** Incluída ou alterada e ainda não confirmada por outra pessoa: a remessa não paga nela. */
+  awaiting_confirmation?: boolean;
+  changed_at?: string;
+  confirmed_at?: string;
 }
 function parseBankAccount(raw: unknown): SupplierBankAccountDTO {
   const o = unwrapObject(raw);
@@ -351,6 +359,7 @@ function parseBankAccount(raw: unknown): SupplierBankAccountDTO {
     account: s('account'), account_digit: s('account_digit'), account_type: s('account_type'),
     holder_name: s('holder_name'), holder_document: s('holder_document'),
     pix_key_type: s('pix_key_type'), pix_key: s('pix_key'), is_default: o['is_default'] === true,
+    awaiting_confirmation: o['awaiting_confirmation'] === true, changed_at: s('changed_at'), confirmed_at: s('confirmed_at'),
   };
 }
 export async function listBankAccounts(code: number): Promise<SupplierBankAccountDTO[]> {
@@ -359,6 +368,11 @@ export async function listBankAccounts(code: number): Promise<SupplierBankAccoun
 }
 export async function saveBankAccount(dto: SupplierBankAccountDTO): Promise<SupplierBankAccountDTO> {
   const { data } = dto.id ? await httpClient.put(`${BASE}/bank-accounts`, dto) : await httpClient.post(`${BASE}/bank-accounts`, dto);
+  return parseBankAccount(data);
+}
+/** A segunda pessoa (Financeiro, aprovar) confirma a conta incluída ou alterada. */
+export async function confirmBankAccount(id: number): Promise<SupplierBankAccountDTO> {
+  const { data } = await httpClient.post(`${BASE}/bank-accounts/${id}/confirm`);
   return parseBankAccount(data);
 }
 export async function deactivateBankAccount(id: number): Promise<void> {

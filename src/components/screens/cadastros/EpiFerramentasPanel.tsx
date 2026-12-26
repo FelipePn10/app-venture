@@ -1,3 +1,4 @@
+import { documentoComMascara } from "@/utils/documentoFiscal";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -78,7 +79,7 @@ export function EpiFerramentasPanel({ funcionario }: { funcionario: EmployeeDTO 
   // A ficha identifica o empregador; sem acesso à configuração fiscal, sai sem a linha.
   const [empresa, setEmpresa] = useState("");
   useEffect(() => {
-    getFiscalConfig().then((c) => setEmpresa([c.razao_social, c.cnpj_empresa && `CNPJ ${c.cnpj_empresa.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}`].filter(Boolean).join(" · "))).catch(() => setEmpresa(""));
+    getFiscalConfig().then((c) => setEmpresa([c.razao_social, c.cnpj_empresa && `CNPJ ${documentoComMascara(c.cnpj_empresa)}`].filter(Boolean).join(" · "))).catch(() => setEmpresa(""));
   }, []);
 
   const run = async (fn: () => Promise<string>) => {

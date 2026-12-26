@@ -721,6 +721,11 @@ export async function listEntries(): Promise<FiscalEntry[]> {
   const { data } = await httpClient.get(`${BASE}/entries/list`);
   return unwrapArray(data).map(parseEntry);
 }
+/** Notas de entrada para o campo do título a pagar (VFIN0200): dados resumidos. */
+export async function lookupEntries(): Promise<FiscalEntry[]> {
+  const { data } = await httpClient.get(`${BASE}/entries/lookup`);
+  return unwrapArray(data).map(parseEntry);
+}
 export async function createEntry(dto: CreateEntryDTO): Promise<FiscalEntry> {
   const { data } = await httpClient.post(`${BASE}/entries/create`, dto);
   return parseEntry(data);

@@ -73,7 +73,10 @@ export function PagamentosBancoAba(): JSX.Element {
     await gravarLinhaDigitavel(t.conta_pagar_id, linhas[t.conta_pagar_id] ?? "");
     setLinhas((l) => ({ ...l, [t.conta_pagar_id]: "" }));
     await buscar();
-    return `Código de barras gravado em ${t.document}.`;
+    // Trocar o código de barras do título aprovado devolve o título à aprovação.
+    return t.approved
+      ? `Código de barras gravado em ${t.document}. O título volta para a aprovação: quem aprovou não tinha visto este boleto.`
+      : `Código de barras gravado em ${t.document}.`;
   });
   const gerar = async () => {
     if (!conta || escolhidos.length === 0) return;

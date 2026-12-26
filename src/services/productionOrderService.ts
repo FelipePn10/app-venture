@@ -553,6 +553,14 @@ export interface MaterialAvailabilityLine {
   committed_earlier: number;
   /** A peça que a OF filha entregou reservada para esta OF (fora do livre, mas é dela). */
   reserved_for_order: number;
+  /** Saldo dos pedidos de compra aprovados (a caminho), na unidade de estoque. Não entra no disponível. */
+  incoming_purchase: number;
+  /** Primeira entrega prevista desses pedidos (AAAA-MM-DD). */
+  next_arrival?: string;
+  /** Número do pedido de compra da próxima chegada: de quem cobrar. */
+  next_arrival_order?: number;
+  /** Já chegou, mas está parado na inspeção. */
+  in_inspection: number;
   available: number;
   shortage: number;
   status: MaterialAvailabilityStatus;
@@ -578,6 +586,7 @@ function parseAvailability(raw: unknown): MaterialAvailability {
         uom: parseStr(l, 'uom') || undefined, warehouse_id: parseNum(l, 'warehouse_id') || undefined,
         required: parseNum(l, 'required'), issued: parseNum(l, 'issued'), remaining: parseNum(l, 'remaining'),
         free_stock: parseNum(l, 'free_stock'), committed_earlier: parseNum(l, 'committed_earlier'), reserved_for_order: parseNum(l, 'reserved_for_order'),
+        incoming_purchase: parseNum(l, 'incoming_purchase'), next_arrival: parseStr(l, 'next_arrival') || undefined, next_arrival_order: parseNum(l, 'next_arrival_order') || undefined, in_inspection: parseNum(l, 'in_inspection'),
         available: parseNum(l, 'available'), shortage: parseNum(l, 'shortage'),
         status: (parseStr(l, 'status') || 'COMPLETA') as MaterialAvailabilityStatus,
       };

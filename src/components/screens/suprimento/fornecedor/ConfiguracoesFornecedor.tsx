@@ -6,13 +6,11 @@ import {
 import { errMessage } from "@/services/fiscalShared";
 import { enumLabel } from "@/utils/enumLabels";
 import { LookupField } from "@/components/ui/LookupField";
-import { loadSupplierTypesById, defaultEnterprise } from "@/services/lookups";
+import { loadChartOfAccountsByCode, defaultEnterprise } from "@/services/lookups";
 import type { Feedback } from "./contexto";
 
 type Aba = "tipos" | "contatos" | "parametros";
 const ROTULO: Record<Aba, string> = { tipos: "Tipos de fornecedor", contatos: "Tipos de contato", parametros: "Parâmetros de compras" };
-/** Data-base usada para calcular os vencimentos das notas de entrada. */
-const DUE_BASE_LABEL: Record<string, string> = { EMISSAO: "Data de emissão", ENTRADA: "Data de entrada", DIGITACAO: "Data de digitação" };
 
 interface Props {
   types: SupplierTypeDTO[];
@@ -50,9 +48,7 @@ export function ConfiguracoesFornecedor({ types, contactTypes, onMudou, onFechar
     finally { setBusy(false); }
   }
 
-  const check = (k: keyof SupplierParametersDTO, rotulo: string) => (
-    <div className="erp-field erp-c4"><label className="erp-label">{rotulo}</label><label className="erp-check"><input type="checkbox" checked={!!params[k]} onChange={(e) => setP(k, e.target.checked as never)} /><span>{params[k] ? "Sim" : "Não"}</span></label></div>
-  );
+
 
   return (
     <div className="erp-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sup-cfg" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onFechar(); }}>
@@ -111,21 +107,10 @@ export function ConfiguracoesFornecedor({ types, contactTypes, onMudou, onFechar
               <div className="erp-field erp-c4"><label className="erp-label">Aviso de documento a vencer (dias antes)</label>
                 <input className="erp-input num" type="number" min={0} max={365} value={params.document_alert_days ?? 30} onChange={(e) => setP("document_alert_days", e.target.value === "" ? undefined : Number(e.target.value))} />
               </div>
-              <div className="erp-field erp-c4"><label className="erp-label">Conta financeira padrão</label><input className="erp-input num" type="number" value={params.default_financial_account ?? ""} onChange={(e) => setP("default_financial_account", (e.target.value ? Number(e.target.value) : undefined) as never)} /></div>
-              <div className="erp-field erp-c4"><label className="erp-label">Data-base dos vencimentos</label>
-                <select className="erp-input" value={params.default_due_base_date ?? ""} onChange={(e) => setP("default_due_base_date", e.target.value || undefined)}>
-                  <option value="">Não definida</option>
-                  {Object.entries(DUE_BASE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select></div>
-              <div className="erp-field erp-c4"><label className="erp-label">Tipo de fornecedor para comprar</label><LookupField value={params.purchase_supplier_type_id ?? undefined} loader={loadSupplierTypesById} entityLabel="tipo de fornecedor" placeholder="Selecionar" allowManualCode={false} onChange={(c) => setP("purchase_supplier_type_id", (c ? Number(c) : undefined) as never)} /></div>
-              <div className="erp-field erp-c4"><label className="erp-label">Fornecedor genérico da NF-e</label><input className="erp-input num" type="number" value={params.generic_supplier_code ?? ""} onChange={(e) => setP("generic_supplier_code", (e.target.value ? Number(e.target.value) : undefined) as never)} /></div>
-              <div className="erp-field erp-c4" />
-              {check("unique_item_code_per_supplier", "Código do item único por fornecedor")}
-              {check("requires_financial_account", "Exigir conta financeira")}
-              {check("homologation_default", "Fornecedor novo já homologado")}
-              {check("copy_obs_to_purchase_order", "Copiar observação para o pedido de compra")}
-              {check("copy_obs_to_entry_invoice", "Copiar observação para a NF de entrada")}
-              {check("use_stock_uom", "Usar a unidade de estoque")}
+              <div className="erp-field erp-c8"><label className="erp-label">Conta financeira padrão</label>
+                <LookupField value={params.default_financial_account || undefined} loader={loadChartOfAccountsByCode} entityLabel="conta do plano de contas" placeholder="Nenhuma" allowManualCode={false} onChange={(c) => setP("default_financial_account", c ? String(c) : undefined)} />
+              </div>
+              <div className="erp-field erp-c12"><span className="erp-field-hint">O aviso de documento a vencer lembra os certificados e licenças do fornecedor que estão para vencer. A conta financeira padrão vai para o pedido de compra e para a nota de entrada do fornecedor que não tem conta própria no vínculo com a empresa (aba Compras).</span></div>
               <div className="erp-field erp-c12"><button className="erp-btn erp-btn-primary" disabled={busy} onClick={() => void executar(async () => { setParams(await updateParameters({ ...params, document_alert_days: params.document_alert_days ?? 30 })); return "Parâmetros salvos."; })}>Salvar parâmetros</button></div>
             </div></div>
           )}

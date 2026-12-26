@@ -20,7 +20,7 @@ import {
   suggestCredit, getCustomerUsage, inactivateCustomer, reactivateCustomer, deleteCustomer, refreshCustomerRegistration,
 } from "@/services/customerService";
 import { errMessage, type Obj, parseStr, parseNum, parseBool } from "@/services/fiscalShared";
-import { validateCNPJOrCPF } from "@/utils/validation";
+import { validateCNPJOrCPF, limparDocumento } from "@/utils/validation";
 
 type FeedbackState = { type: "success" | "error" | "info"; message: string } | null;
 type Mode = "list" | "edit" | "apoio";
@@ -161,7 +161,7 @@ export function Vcli0500Page(): JSX.Element {
 
   /** Sugestão de limite para cliente novo: assim que o documento é válido. */
   async function calcularSugestao(docType = form.document_type, doc = form.document_number) {
-    const digits = doc.replace(/\D/g, "");
+    const digits = limparDocumento(doc);
     if (!((docType === "CNPJ" && digits.length === 14) || (docType === "CPF" && digits.length === 11)) || !validateCNPJOrCPF(digits)) return;
     try {
       const s = await suggestCredit({ document_type: docType, document: digits });
@@ -172,8 +172,8 @@ export function Vcli0500Page(): JSX.Element {
 
   async function buscarCnpj() {
     if (form.document_type !== "CNPJ") { setFeedback({ type: "error", message: "Auto-fill disponível apenas para CNPJ." }); return; }
-    const digits = (form.document_number ?? "").replace(/\D/g, "");
-    if (digits.length !== 14) { setFeedback({ type: "error", message: "Informe um CNPJ com 14 dígitos." }); return; }
+    const digits = limparDocumento(form.document_number ?? "");
+    if (digits.length !== 14) { setFeedback({ type: "error", message: "Informe um CNPJ com 14 posições." }); return; }
     setBusy(true); setFeedback(null);
     try {
       const c = await lookupCnpj(digits);
@@ -435,7 +435,7 @@ export function Vcli0500Page(): JSX.Element {
 
   const termo = filtro.trim().toLowerCase();
   const visiveis = list.filter((c) => (mostrarInativos || c.is_active !== false) && (!soARevisar || vencimentoDoCredito(c) !== null) &&
-    (!termo || `${c.code} ${c.name} ${c.trade_name ?? ""} ${c.document_number}`.toLowerCase().includes(termo) || c.document_number.replace(/\D/g, "").includes(termo.replace(/\D/g, "") || "#")));
+    (!termo || `${c.code} ${c.name} ${c.trade_name ?? ""} ${c.document_number}`.toLowerCase().includes(termo) || (/\d/.test(termo) && limparDocumento(c.document_number).includes(limparDocumento(termo)))));
 
   return (
     <div className="erp-screen">

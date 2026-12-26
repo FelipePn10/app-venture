@@ -73,6 +73,10 @@ button.vpl-kpi:focus-visible { outline: none; box-shadow: var(--v-focus); }
 .erp-grid td.vpl-check input, .erp-grid th.vpl-check input { width: 15px; height: 15px; accent-color: var(--v-green); cursor: pointer; vertical-align: middle; }
 .erp-grid td.vpl-strong { font-weight: 600; color: var(--v-ink); }
 .erp-grid td .vpl-sub { display: block; font-size: 11px; color: var(--v-text-3); margin-top: 1px; }
+/* Linha de apoio com tom (ex.: compra a caminho atrasada na falta da OF). */
+.erp-grid td .vpl-sub.vpl-tom-danger { color: var(--v-err); }
+.erp-grid td .vpl-sub.vpl-tom-warn { color: var(--v-warn); }
+.erp-grid td .vpl-sub.vpl-tom-ok { color: var(--v-ok, #2e7d32); }
 .erp-grid td.vpl-actions { white-space: nowrap; text-align: right; }
 .erp-grid td.vpl-actions .erp-btn + .erp-btn { margin-left: 6px; }
 .erp-grid tr.vpl-late td:first-child { box-shadow: inset 3px 0 0 var(--v-err); }

@@ -1,4 +1,5 @@
 import { httpClient, parseStr, parseNum, parseBool, currentUserId, unwrapArray, unwrapObject, type Obj } from '@/services/fiscalShared';
+import { downloadBlob } from '@/services/fileDownload';
 
 /**
  * Camada operacional de Suprimentos (`/api/procurement`). Este módulo cobre o
@@ -15,7 +16,25 @@ const DIVERGENCES = '/api/procurement/receiving-divergences';
 
 export type NoticeStatus = 'SCHEDULED' | 'ARRIVED' | 'IN_CONFERENCE' | 'RELEASED' | 'BLOCKED' | 'CANCELLED';
 export const NOTICE_STATUSES: NoticeStatus[] = ['SCHEDULED', 'ARRIVED', 'IN_CONFERENCE', 'RELEASED', 'BLOCKED', 'CANCELLED'];
-export type DivergenceType = 'SHORTAGE' | 'EXCESS' | 'DAMAGE' | 'WRONG_ITEM' | 'PRICE' | 'DOCUMENT' | 'LATE' | 'OTHER';
+/** Para onde o aviso pode ir à mão (o servidor confere o mesmo). Conferido só pela conferência da chegada; conferido e cancelado são finais. */
+export const PROXIMAS_DO_AVISO: Record<NoticeStatus, NoticeStatus[]> = {
+  SCHEDULED: ['ARRIVED', 'BLOCKED', 'CANCELLED'],
+  ARRIVED: ['SCHEDULED', 'IN_CONFERENCE', 'BLOCKED', 'CANCELLED'],
+  IN_CONFERENCE: ['ARRIVED', 'BLOCKED'],
+  BLOCKED: ['SCHEDULED', 'ARRIVED', 'IN_CONFERENCE', 'CANCELLED'],
+  RELEASED: [],
+  CANCELLED: [],
+};
+/** Situação do aviso nas telas do recebimento: "ARRIVED" é a chegada do caminhão, não a entrada no estoque. */
+export const ROTULO_AVISO: Record<NoticeStatus, string> = {
+  SCHEDULED: 'Agendado', ARRIVED: 'Chegou', IN_CONFERENCE: 'Em conferência', RELEASED: 'Conferido', BLOCKED: 'Bloqueado', CANCELLED: 'Cancelado',
+};
+/** QUALITY nasce da reprovação na inspeção (VINS0300); não se registra à mão. */
+export type DivergenceType = 'SHORTAGE' | 'EXCESS' | 'DAMAGE' | 'WRONG_ITEM' | 'PRICE' | 'DOCUMENT' | 'LATE' | 'QUALITY' | 'OTHER';
+export const ROTULO_DIVERGENCIA: Record<DivergenceType, string> = {
+  SHORTAGE: 'Falta', EXCESS: 'Sobra', DAMAGE: 'Avaria', WRONG_ITEM: 'Item errado', PRICE: 'Preço', DOCUMENT: 'Documento',
+  LATE: 'Atraso', QUALITY: 'Reprovado na inspeção', OTHER: 'Outra',
+};
 export const DIVERGENCE_TYPES: DivergenceType[] = ['SHORTAGE', 'EXCESS', 'DAMAGE', 'WRONG_ITEM', 'PRICE', 'DOCUMENT', 'LATE', 'OTHER'];
 export type DivergenceResolution = 'PENDING' | 'ACCEPTED' | 'PARTIAL_RETURN' | 'FULL_RETURN' | 'WAIVED' | 'SUPPLIER_DEBIT';
 export const DIVERGENCE_RESOLUTIONS: DivergenceResolution[] = ['PENDING', 'ACCEPTED', 'PARTIAL_RETURN', 'FULL_RETURN', 'WAIVED', 'SUPPLIER_DEBIT'];
@@ -32,6 +51,8 @@ export interface NoticeItem {
 }
 export interface ReceivingNotice {
   id?: number;
+  /** Avisos da criação (ex.: chegada fora da janela de recebimento do fornecedor). */
+  avisos?: string[];
   enterprise_code?: number; // a API usa a empresa do login
   notice_number?: number;
   supplier_code?: number;
@@ -43,6 +64,8 @@ export interface ReceivingNotice {
   scheduled_at?: string;
   arrived_at?: string;
   invoice_number?: string;
+  /** MANUAL (digitado) ou NFE (aberto pela NF-e do fornecedor). */
+  origem?: 'MANUAL' | 'NFE';
   blocked?: boolean;
   notes?: string;
   items?: NoticeItem[];
@@ -63,7 +86,20 @@ export interface ReceivingDivergence {
   resolution?: DivergenceResolution;
   affects_supplier_score?: boolean;
   notes?: string;
+  created_at?: string;
+  resolved_at?: string;
+  /** Reclamação ao fornecedor que levou a divergência (VATC0320). */
+  complaint_number?: number;
+  complaint_status?: string;
 }
+
+/**
+ * A divergência ainda pede ação do comprador: está pendente e não foi levada a
+ * uma reclamação ao fornecedor (decide na VAVR0200) — ou a reclamação foi
+ * recusada (trata a recusa na VATC0320).
+ */
+export const aDecidir = (d: Pick<ReceivingDivergence, 'resolution' | 'complaint_number' | 'complaint_status'>): boolean =>
+  d.resolution === 'PENDING' && (!d.complaint_number || d.complaint_status === 'RECUSADA');
 
 function parseNoticeItem(raw: unknown): NoticeItem {
   const o = unwrapObject(raw);
@@ -94,9 +130,11 @@ function parseNotice(raw: unknown): ReceivingNotice {
     scheduled_at: parseStr(o, 'scheduled_at', 'ScheduledAt') || undefined,
     arrived_at: parseStr(o, 'arrived_at', 'ArrivedAt') || undefined,
     invoice_number: parseStr(o, 'invoice_number', 'InvoiceNumber') || undefined,
+    origem: (parseStr(o, 'origem') || 'MANUAL') as 'MANUAL' | 'NFE',
     blocked: parseBool(o, 'blocked', 'Blocked'),
     notes: parseStr(o, 'notes', 'Notes') || undefined,
     items: Array.isArray(items) ? items.map(parseNoticeItem) : [],
+    avisos: Array.isArray(o.avisos) ? (o.avisos as unknown[]).map(String) : undefined,
   };
 }
 function parseDivergence(raw: unknown): ReceivingDivergence {
@@ -117,6 +155,10 @@ function parseDivergence(raw: unknown): ReceivingDivergence {
     resolution: (parseStr(o, 'resolution', 'Resolution') || 'PENDING') as DivergenceResolution,
     affects_supplier_score: parseBool(o, 'affects_supplier_score', 'AffectsSupplierScore'),
     notes: parseStr(o, 'notes', 'Notes') || undefined,
+    created_at: parseStr(o, 'created_at', 'CreatedAt') || undefined,
+    resolved_at: parseStr(o, 'resolved_at', 'ResolvedAt') || undefined,
+    complaint_number: parseNum(o, 'complaint_number') || undefined,
+    complaint_status: parseStr(o, 'complaint_status') || undefined,
   };
 }
 
@@ -230,6 +272,122 @@ export async function createRecord(dto: Obj): Promise<Obj> {
 }
 
 // ── IQF / Scorecards + Homologação de fornecedor ──
+// IQF por recebimento: prazo, quantidade, qualidade, preço, documentação e
+// atendimento (checklist), com os critérios da empresa. Notas de 0 a 100;
+// null = não avaliado.
+export type IQFCriterio = "PRAZO" | "QUANTIDADE" | "QUALIDADE" | "PRECO" | "DOCUMENTACAO";
+export type IQFClasse = "" | "A" | "B" | "C" | "D";
+export interface IQFCriterios {
+  peso_prazo: number; peso_quantidade: number; peso_qualidade: number; peso_preco: number; peso_documentacao: number;
+  peso_comercial: number; peso_atendimento: number; tolerancia_atraso_dias: number; pontos_por_dia_atraso: number;
+  pontos_por_pct_preco: number; penalidade_rnc: number; faixa_a: number; faixa_b: number; faixa_c: number;
+  janela_meses: number; minimo_recebimentos: number; ponderar_por_valor: boolean; decaimento_mensal: number;
+  efeito_aviso_b: boolean; efeito_autorizacao_c: boolean; efeito_bloqueio_d: boolean;
+}
+export interface IQFNota { valor: number | null; motivo?: string; corrigida?: boolean }
+export interface IQFChecklist { embalagem: boolean; identificacao: boolean; agendamento: boolean; observacao?: string }
+/** Evento avaliado: nota de entrada (NOTA), recebimento físico pelo pedido
+ *  (RECEBIMENTO) ou divergência da doca marcada "afeta IQF" (DIVERGENCIA).
+ *  `recebimento` é a chave usada na correção e no checklist. */
+export interface IQFRecebimento {
+  recebimento: string; tipo: "NOTA" | "RECEBIMENTO" | "DIVERGENCIA"; documento: string; purchase_order_code?: number;
+  fiscal_entry_id?: number; numero_nf: number; serie: string; data_entrada: string; data_prometida?: string; dias_atraso: number;
+  valor: number; prazo: IQFNota; quantidade: IQFNota; qualidade: IQFNota; preco: IQFNota; documentacao: IQFNota;
+  atendimento: IQFNota; checklist?: IQFChecklist; nota: number | null;
+}
+export interface IQFResumo {
+  recebimentos: number; divergencias?: number; prazo: number | null; quantidade: number | null; qualidade: number | null;
+  preco?: number | null; documentacao: number | null; comercial?: number | null; atendimento?: number | null; rnc: number;
+  iqf: number | null; classe: IQFClasse; situacao: string; em_avaliacao?: boolean;
+}
+export interface IQFFornecedor {
+  supplier_code: number; supplier_name?: string; de: string; ate: string; resumo: IQFResumo; recebimentos: IQFRecebimento[];
+  meses: (IQFResumo & { mes: string })[]; criterios: IQFCriterios;
+}
+export interface IQFRankingLinha extends IQFResumo {
+  posicao: number; supplier_code: number; supplier_name: string; tendencia: number | null;
+}
+export interface IQFRanking {
+  de: string; ate: string; por_classe: Record<string, number>; linhas: IQFRankingLinha[]; criterios: IQFCriterios;
+}
+export async function iqfCriterios(): Promise<IQFCriterios> {
+  const { data } = await httpClient.get(`${P}/supplier-evaluation/criteria`);
+  return one(data) as unknown as IQFCriterios;
+}
+export async function salvarIqfCriterios(c: IQFCriterios): Promise<IQFCriterios> {
+  const { data } = await httpClient.put(`${P}/supplier-evaluation/criteria`, c);
+  return one(data) as unknown as IQFCriterios;
+}
+/** Ficha do IQF; sem datas vale a janela da empresa (últimos N meses). */
+export async function iqfDoFornecedor(supplierCode: number, de?: string, ate?: string): Promise<IQFFornecedor> {
+  const { data } = await httpClient.get(`${P}/supplier-evaluation/suppliers/${supplierCode}`, { params: { de: de || undefined, ate: ate || undefined } });
+  return one(data) as unknown as IQFFornecedor;
+}
+/** Painel: os fornecedores com recebimento no período, do maior IQF ao menor. */
+export async function iqfRanking(de?: string, ate?: string, classe?: string): Promise<IQFRanking> {
+  const { data } = await httpClient.get(`${P}/supplier-evaluation/ranking`, {
+    params: { de: de || undefined, ate: ate || undefined, classe: classe || undefined },
+  });
+  const r = one(data) as unknown as IQFRanking;
+  return { ...r, linhas: Array.isArray(r.linhas) ? r.linhas : [], por_classe: r.por_classe ?? {} };
+}
+/** Relatório de desempenho em PDF para enviar ao fornecedor. */
+export async function baixarRelatorioIqf(supplierCode: number, de?: string, ate?: string): Promise<void> {
+  const { data } = await httpClient.get(`${P}/supplier-evaluation/suppliers/${supplierCode}/pdf`, {
+    params: { de: de || undefined, ate: ate || undefined }, responseType: 'blob',
+  });
+  downloadBlob(data as Blob, `iqf_fornecedor_${supplierCode}.pdf`);
+}
+export async function responderChecklistIqf(recebimento: string, c: IQFChecklist): Promise<void> {
+  await httpClient.put(`${P}/supplier-evaluation/checklists`, { recebimento, ...c });
+}
+/** IQF de vários fornecedores na janela da empresa (até 500). */
+export async function iqfResumos(codes: number[]): Promise<Map<number, IQFResumo>> {
+  const unicos = [...new Set(codes.filter((c) => c > 0))].slice(0, 500);
+  const out = new Map<number, IQFResumo>();
+  if (unicos.length === 0) return out;
+  const { data } = await httpClient.get(`${P}/supplier-iqf`, { params: { codes: unicos.join(",") } });
+  for (const r of rows(data)) out.set(Number(r.supplier_code), r as unknown as IQFResumo);
+  return out;
+}
+/** Quem fez e quando. Quantidades e valores do detalhe chegam como texto decimal. */
+export interface IQFRegistro { usuario: string; em: string }
+export type Decimal = string | number;
+export interface IQFItemRecebido {
+  item_code: number; descricao: string; mascara?: string; quantidade: Decimal; unidade?: string; preco_nota?: Decimal;
+  recebido_antes: Decimal; pedido_linha?: number; linha_presumida?: boolean; qtd_pedida?: Decimal; unidade_pedido?: string; preco_pedido?: Decimal;
+  data_prometida?: string; tolerancia_pct: Decimal; lote?: string; certificado?: string; exige_certificado: boolean; almoxarifado?: number;
+}
+export interface IQFInspecao {
+  numero: string; situacao: string; item_code: number; lote?: string; quantidade: Decimal; inspetor?: string; decisao?: string;
+  aceita: Decimal; retrabalho: Decimal; rejeitada: Decimal; sucata: Decimal; aceito_amostragem?: boolean; afeta_iqf?: boolean;
+  motivo?: string; decidida_por?: IQFRegistro;
+}
+export interface IQFDivergenciaDaDoca {
+  aviso?: string; tipo: string; item_code?: number; descricao?: string; esperada?: Decimal; real?: Decimal;
+  preco_esperado?: Decimal; preco_real?: Decimal; resolucao?: string; resolvida_em?: string; observacao?: string;
+}
+export interface IQFEventoDaTrilha extends IQFRegistro {
+  acao: "CORRECAO" | "CORRECAO_DESFEITA" | "CHECKLIST"; criterio?: IQFCriterio; nota?: Decimal; motivo?: string;
+  embalagem?: boolean; identificacao?: boolean; agendamento?: boolean;
+}
+/** O recebimento aberto na VAVF0300: o que chegou, a nota de cada critério com o
+ *  motivo, a inspeção, a divergência da doca e quem corrigiu ou respondeu o checklist. */
+export interface IQFDetalheRecebimento {
+  avaliacao: IQFRecebimento; supplier_code: number; supplier_name: string; pedido_numero?: string; modelo?: string;
+  chave_acesso?: string; data_emissao?: string; tem_xml: boolean; lancamento: IQFRegistro; aprovacao?: IQFRegistro;
+  itens: IQFItemRecebido[]; inspecoes: IQFInspecao[]; divergencia?: IQFDivergenciaDaDoca; trilha: IQFEventoDaTrilha[];
+}
+export async function detalheRecebimentoIqf(chave: string): Promise<IQFDetalheRecebimento> {
+  const { data } = await httpClient.get(`${P}/supplier-evaluation/receipts`, { params: { chave } });
+  return one(data) as unknown as IQFDetalheRecebimento;
+}
+export async function corrigirIqf(recebimento: string, criterio: IQFCriterio, nota: number, motivo: string): Promise<void> {
+  await httpClient.put(`${P}/supplier-evaluation/corrections`, { recebimento, criterio, nota, motivo });
+}
+export async function removerCorrecaoIqf(recebimento: string, criterio: IQFCriterio): Promise<void> {
+  await httpClient.delete(`${P}/supplier-evaluation/corrections/${encodeURIComponent(recebimento)}/${criterio}`);
+}
 export async function listSupplierScorecards(supplierCode: number): Promise<Obj[]> {
   const { data } = await httpClient.get(`${P}/suppliers/${supplierCode}/scorecards`);
   return rows(data);
@@ -314,4 +472,35 @@ export async function listPurchaseMovements(params?: Obj): Promise<Obj[]> {
 export async function generateSupplierItems(supplierCode: number): Promise<Obj> {
   const { data } = await httpClient.post(`${P}/suppliers/${supplierCode}/generate-items`, {});
   return one(data);
+}
+
+// ── Regra da empresa: a nota de entrada exige a conferência da doca antes ──
+const PARAM_DOCA = { domain: 'NF_ENTRY', param_key: 'EXIGE_CONFERENCIA_ANTES_DA_NOTA' } as const;
+/** Lê a regra "a nota só é aprovada depois que a doca conferiu" desta empresa. */
+export async function getExigeConferenciaAntesDaNota(): Promise<boolean> {
+  const { data } = await httpClient.get('/api/procurement/parameters', { params: { domain: PARAM_DOCA.domain } });
+  const p = unwrapArray(data).map((x) => unwrapObject(x)).find((x) => parseStr(x, 'param_key') === PARAM_DOCA.param_key);
+  return p ? parseStr(p, 'param_value').toLowerCase() === 'true' : false;
+}
+// ── Regra da empresa: quem lança o título à mão no contas a pagar não o aprova ──
+const PARAM_LANCADOR = { domain: 'PAYABLE', param_key: 'APROVADOR_DIFERENTE_DO_LANCADOR' } as const;
+/** Lê a regra "quem lançou o título não o aprova" desta empresa (desligada por padrão). */
+export async function getAprovadorDiferenteDoLancador(): Promise<boolean> {
+  const { data } = await httpClient.get('/api/procurement/parameters', { params: { domain: PARAM_LANCADOR.domain } });
+  const p = unwrapArray(data).map((x) => unwrapObject(x)).find((x) => parseStr(x, 'param_key') === PARAM_LANCADOR.param_key);
+  return p ? parseStr(p, 'param_value').toLowerCase() === 'true' : false;
+}
+/** Liga ou desliga a regra (só administrador). */
+export async function setAprovadorDiferenteDoLancador(exige: boolean): Promise<void> {
+  await httpClient.put('/api/procurement/parameters', {
+    ...PARAM_LANCADOR, param_value: exige ? 'true' : 'false', value_type: 'BOOL',
+    description: 'Quem lança o título à mão no contas a pagar (VFIN0200) não o aprova.',
+  });
+}
+/** Liga ou desliga a regra (só administrador). */
+export async function setExigeConferenciaAntesDaNota(exige: boolean): Promise<void> {
+  await httpClient.put('/api/procurement/parameters', {
+    ...PARAM_DOCA, param_value: exige ? 'true' : 'false', value_type: 'BOOL',
+    description: 'A nota de entrada de pedido de compra só é aprovada depois da conferência da chegada (VAVR0200).',
+  });
 }

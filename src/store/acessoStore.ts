@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { type MinhasPermissoes, minhasPermissoes } from '@/services/acessoService';
+import { type AcaoAcesso, type MinhasPermissoes, minhasPermissoes } from '@/services/acessoService';
 import { useAuthStore } from '@/store/authStore';
 
 /**
@@ -24,6 +24,27 @@ export const useAcessoStore = create<AcessoState>((set) => ({
   },
   limpar: () => set({ acesso: null, falhou: false }),
 }));
+
+/**
+ * usePode: o usuário pode a ação no módulo? Sem perfil (ou administrador) vale
+ * o papel, como no servidor — que continua recusando o que o perfil não dá; a
+ * tela só não oferece o botão que seria recusado.
+ */
+export function usePode(modulo: string, acao: AcaoAcesso): boolean {
+  const isAdmin = useAuthStore((s) => s.user?.role?.toUpperCase() === 'ADMIN');
+  const acesso = useAcessoStore((s) => s.acesso);
+  return !acesso?.restrito || isAdmin || acesso.permissoes.some((p) => p.modulo === modulo && p.acao === acao);
+}
+
+/**
+ * usePodeExplicitamente: como usePode, mas o usuário sem perfil NÃO pode — só
+ * o administrador ou um perfil que dê a ação (autorizar a alçada do pedido).
+ */
+export function usePodeExplicitamente(modulo: string, acao: AcaoAcesso): boolean {
+  const isAdmin = useAuthStore((s) => s.user?.role?.toUpperCase() === 'ADMIN');
+  const acesso = useAcessoStore((s) => s.acesso);
+  return isAdmin || (!!acesso?.restrito && acesso.permissoes.some((p) => p.modulo === modulo && p.acao === acao));
+}
 
 // Saiu ou trocou de usuário: as permissões do anterior não podem ficar na tela
 // (estação compartilhada mostrava, por um instante, os botões do outro perfil).

@@ -1,4 +1,5 @@
 import { AlcadasCompraPanel } from "./AlcadasCompraPanel";
+import { usePode } from "@/store/acessoStore";
 import { useState, useCallback } from "react";
 import { type PurchaseTolerance, TOLERANCE_TYPES, APPLIES_TO, VALUE_TYPES, ACTIONS, listTolerances, upsertTolerance, deleteTolerance, evaluateTolerance } from "@/services/purchaseTolerancesService";
 import { errMessage, type Obj } from "@/services/fiscalShared";
@@ -18,6 +19,9 @@ export function Vpct0100Page(): JSX.Element {
   const [evResult, setEvResult] = useState<Obj | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [busy, setBusy] = useState(false);
+  // A tolerância bloqueia a nota acima do pedido: configurá-la é de quem aprova.
+  const configura = usePode("suprimentos", "APROVAR");
+  const semPermissao = "Configurar a tolerância é de quem tem a permissão de aprovar em Suprimentos";
 
   const run = useCallback(async (fn: () => Promise<void>) => { setBusy(true); setFeedback(null); try { await fn(); } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); } }, []);
   const setF = <K extends keyof PurchaseTolerance>(k: K, v: PurchaseTolerance[K]) => setForm((p) => ({ ...p, [k]: v }));
@@ -56,7 +60,7 @@ export function Vpct0100Page(): JSX.Element {
               {list.map((t) => (
                 <div key={t.id} className="erp-list-row" onClick={() => setForm({ ...t })}>
                   <span className="erp-list-code">{enumLabel(t.tolerance_type)}</span><span className="erp-list-sub">{enumLabel(t.applies_to)} · {t.tolerance_value}{t.value_type === "PERCENT" ? "%" : ""} · {enumLabel(t.action)}</span>
-                  <div className="erp-list-meta"><button className="erp-btn erp-btn-danger erp-btn-sm" style={{ marginLeft: "auto" }} onClick={(e) => { e.stopPropagation(); remover(t.id); }}>×</button></div>
+                  <div className="erp-list-meta"><button className="erp-btn erp-btn-danger erp-btn-sm" style={{ marginLeft: "auto" }} onClick={(e) => { e.stopPropagation(); remover(t.id); }} disabled={!configura} title={configura ? "Excluir" : semPermissao}>×</button></div>
                 </div>
               ))}
             </div>
@@ -73,7 +77,7 @@ export function Vpct0100Page(): JSX.Element {
                 <div className="erp-field erp-c2"><label className="erp-label">Limite</label><input className="erp-input num" type="number" value={String(form.tolerance_value)} onChange={(e) => setF("tolerance_value", e.target.value)} /></div>
                 <div className="erp-field erp-c2"><label className="erp-label">Un.</label><select className="erp-input" value={form.value_type} onChange={(e) => setF("value_type", e.target.value)}>{VALUE_TYPES.map((v) => <option key={v} value={v}>{enumLabel(v)}</option>)}</select></div>
                 <div className="erp-field erp-c2"><label className="erp-label">Ação</label><select className="erp-input" value={form.action} onChange={(e) => setF("action", e.target.value)}>{ACTIONS.map((a) => <option key={a} value={a}>{enumLabel(a)}</option>)}</select></div>
-                <div className="erp-field erp-c12" style={{ justifyContent: "flex-end" }}><button className="erp-btn erp-btn-primary" onClick={salvar} disabled={busy}>{form.id ? "Atualizar" : "Criar"}</button></div>
+                <div className="erp-field erp-c12" style={{ justifyContent: "flex-end" }}><button className="erp-btn erp-btn-primary" onClick={salvar} disabled={busy || !configura} title={configura ? undefined : semPermissao}>{form.id ? "Atualizar" : "Criar"}</button></div>
               </div></div>
               <div className="erp-fieldset"><div className="erp-fieldset-head">Avaliar (esperado × real)</div><div className="erp-fieldset-body">
                 <div className="erp-field erp-c3"><label className="erp-label">Esperado</label><input className="erp-input num" type="number" value={ev.expected} onChange={(e) => setEv((s) => ({ ...s, expected: e.target.value }))} /></div>

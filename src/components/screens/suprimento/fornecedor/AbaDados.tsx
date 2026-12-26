@@ -3,7 +3,7 @@ import {
   PERSON_TYPES, DOCUMENT_TYPES,
 } from "@/services/supplierService";
 import { enumLabel } from "@/utils/enumLabels";
-import { validateCNPJOrCPF } from "@/utils/validation";
+import { validateCNPJOrCPF, limparDocumento } from "@/utils/validation";
 import { mascararDocumento } from "./formato";
 import { rotulo, type AbaProps } from "./contexto";
 
@@ -28,7 +28,7 @@ export function AbaDados({ form, setF, busy, editing, types, onConsultarCnpj }: 
         <div className="erp-field erp-c2"><label className="erp-label">Documento</label><select className="erp-input" value={form.document_type} onChange={(e) => setF("document_type", e.target.value as DocumentType)}>{DOCUMENT_TYPES.map((x) => <option key={x} value={x}>{rotulo(x)}</option>)}</select></div>
         <div className="erp-field erp-c3">
           <label className="erp-label erp-req">{form.document_type === "CPF" ? "CPF" : form.document_type === "CNPJ" ? "CNPJ" : "Número do documento"}</label>
-          <input className="erp-input" value={mascararDocumento(doc, form.document_type)} onChange={(e) => setF("document_number", conferivel ? e.target.value.replace(/\D/g, "") : e.target.value)} />
+          <input className="erp-input" value={mascararDocumento(doc, form.document_type)} onChange={(e) => setF("document_number", conferivel ? limparDocumento(e.target.value) : e.target.value)} />
           {doc.trim() && conferivel && <span className="erp-field-hint" style={{ color: valido ? "var(--v-ok)" : "var(--v-err)" }}>{valido ? "Dígitos conferem" : "Dígito verificador não confere"}</span>}
         </div>
         {!editing && form.document_type === "CNPJ" && (

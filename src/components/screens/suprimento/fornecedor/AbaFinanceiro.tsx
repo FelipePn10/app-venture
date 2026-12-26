@@ -1,7 +1,10 @@
+import { limparDocumento } from "@/utils/validation";
 import { useCallback, useEffect, useState } from "react";
 import {
-  type SupplierBankAccountDTO, listBankAccounts, saveBankAccount, deactivateBankAccount,
+  type SupplierBankAccountDTO, listBankAccounts, saveBankAccount, deactivateBankAccount, confirmBankAccount,
 } from "@/services/supplierService";
+import { useAcessoStore } from "@/store/acessoStore";
+import { useAuthStore } from "@/store/authStore";
 import { confirmar } from "@/components/ui/dialogos";
 import { FORMAS_PAGAMENTO, TIPOS_CHAVE_PIX, TIPOS_CONTA, validarPix, validarTitular, mascararDocumento } from "./formato";
 import type { AbaProps } from "./contexto";
@@ -25,6 +28,12 @@ export function AbaFinanceiro({ form, setF, busy, run, setFeedback }: AbaProps):
   useEffect(() => { void recarregar(); }, [recarregar]);
   const set = <K extends keyof SupplierBankAccountDTO>(k: K, v: SupplierBankAccountDTO[K]) => setC((p) => ({ ...p, [k]: v }));
   const precisaConta = form.default_payment_method === "PIX" || form.default_payment_method === "TRANSFERENCIA";
+  // Dupla confirmação: quem libera o pagamento na conta é o Financeiro
+  // (aprovar), e nunca quem a incluiu ou alterou — o servidor confere.
+  const isAdmin = useAuthStore((s) => s.user?.role?.toUpperCase() === "ADMIN");
+  const acesso = useAcessoStore((s) => s.acesso);
+  const confirma = !acesso?.restrito || isAdmin || acesso.permissoes.some((p) => p.modulo === "financeiro" && p.acao === "APROVAR");
+  const pendentes = contas.filter((x) => x.awaiting_confirmation).length;
 
   function gravar() {
     const temConta = !!(t(c.bank_code) || t(c.agency) || t(c.account));
@@ -35,15 +44,22 @@ export function AbaFinanceiro({ form, setF, busy, run, setFeedback }: AbaProps):
     }
     const erroTitular = validarTitular(c.holder_name ?? "", c.holder_document ?? "");
     if (erroTitular) { setFeedback({ type: "error", message: erroTitular }); return; }
+    // A confirmação é do servidor (dupla confirmação): não vai no corpo.
+    const dados: SupplierBankAccountDTO = { ...c };
+    delete dados.awaiting_confirmation; delete dados.changed_at; delete dados.confirmed_at;
     void run(async () => {
       await saveBankAccount({
-        ...c, supplier_code: code, bank_code: t(c.bank_code), agency: t(c.agency), agency_digit: t(c.agency_digit),
+        ...dados, supplier_code: code, bank_code: t(c.bank_code), agency: t(c.agency), agency_digit: t(c.agency_digit),
         account: t(c.account), account_digit: t(c.account_digit), account_type: temConta ? c.account_type : undefined,
-        holder_name: t(c.holder_name), holder_document: t(c.holder_document)?.replace(/\D/g, ""),
+        holder_name: t(c.holder_name), holder_document: t(c.holder_document) ? limparDocumento(c.holder_document!) : undefined,
         pix_key_type: t(c.pix_key) ? c.pix_key_type : undefined, pix_key: t(c.pix_key),
       });
       setC(VAZIA); await recarregar();
     }, c.id ? "Conta atualizada." : "Conta cadastrada.");
+  }
+
+  function confirmarConta(conta: SupplierBankAccountDTO) {
+    void run(async () => { await confirmBankAccount(conta.id!); await recarregar(); }, "Conta confirmada: os pagamentos já podem sair nela.");
   }
 
   async function inativar(conta: SupplierBankAccountDTO) {
@@ -84,7 +100,7 @@ export function AbaFinanceiro({ form, setF, busy, run, setFeedback }: AbaProps):
         <div className="erp-field erp-c2"><label className="erp-label">Chave PIX</label>
           <input className="erp-input" disabled={!c.pix_key_type} placeholder={c.pix_key_type === "TELEFONE" ? "+5554999998888" : ""}
             value={c.pix_key_type === "CNPJ" || c.pix_key_type === "CPF" ? mascararDocumento(c.pix_key ?? "", c.pix_key_type) : c.pix_key ?? ""}
-            onChange={(e) => set("pix_key", c.pix_key_type === "CNPJ" || c.pix_key_type === "CPF" ? e.target.value.replace(/\D/g, "") : e.target.value)} />
+            onChange={(e) => set("pix_key", c.pix_key_type === "CNPJ" || c.pix_key_type === "CPF" ? limparDocumento(e.target.value) : e.target.value)} />
         </div>
         <div className="erp-field erp-c12" style={{ flexDirection: "row", gap: 8 }}>
           <button className="erp-btn erp-btn-primary" onClick={gravar} disabled={busy}>{c.id ? "Atualizar conta" : "+ Conta"}</button>
@@ -92,14 +108,19 @@ export function AbaFinanceiro({ form, setF, busy, run, setFeedback }: AbaProps):
         </div>
       </div>
     </div>
-    <div className="erp-grid-wrap"><table className="erp-grid"><thead><tr><th>Conta / chave</th><th>Titular</th><th>Principal</th><th style={{ width: 170 }} /></tr></thead><tbody>
-      {contas.length === 0 && <tr><td colSpan={4} className="erp-grid-empty">Nenhuma conta cadastrada.</td></tr>}
+    {pendentes > 0 && <div className="erp-feedback info" id="conta-a-confirmar">
+      {pendentes === 1 ? "Uma conta foi incluída ou alterada e aguarda confirmação." : `${pendentes} contas foram incluídas ou alteradas e aguardam confirmação.`} Enquanto isso, os pagamentos não saem nelas. A confirmação é de outra pessoa, do financeiro, e não de quem incluiu ou alterou. Confira os dados com o fornecedor por um canal que você já conhece, como o telefone do cadastro, e não pelo contato que pediu a troca.
+    </div>}
+    <div className="erp-grid-wrap"><table className="erp-grid"><thead><tr><th>Conta / chave</th><th>Titular</th><th>Principal</th><th>Confirmação</th><th style={{ width: 240 }} /></tr></thead><tbody>
+      {contas.length === 0 && <tr><td colSpan={5} className="erp-grid-empty">Nenhuma conta cadastrada.</td></tr>}
       {contas.map((x) => (
         <tr key={x.id}>
           <td>{descreverConta(x)}</td>
           <td>{x.holder_name ? `${x.holder_name}${x.holder_document ? ` (${x.holder_document})` : ""}` : "O próprio fornecedor"}</td>
           <td>{x.is_default ? <span className="erp-badge ok">Principal</span> : "—"}</td>
+          <td>{x.awaiting_confirmation ? <span className="erp-badge erp-badge-amber" title="Os pagamentos não saem nesta conta até outra pessoa confirmá-la">Aguardando confirmação</span> : <span className="erp-badge ok">Confirmada</span>}</td>
           <td style={{ display: "flex", gap: 6 }}>
+            {x.awaiting_confirmation && confirma && <button className="erp-btn erp-btn-sm erp-btn-primary" onClick={() => confirmarConta(x)} disabled={busy}>Confirmar</button>}
             <button className="erp-btn erp-btn-sm" onClick={() => setC({ ...x })} disabled={busy}>Editar</button>
             <button className="erp-btn erp-btn-sm erp-btn-danger" onClick={() => void inativar(x)} disabled={busy}>Inativar</button>
           </td>

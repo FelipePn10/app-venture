@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
+import { usePode } from "@/store/acessoStore";
 import {
   type SupplierDTO, type SupplierTypeDTO, type ContactTypeDTO, type PendenciaDTO,
   type PersonType, type DocumentType, type FreightType, type IcmsContributor, type ViticolaObligation, type TrackingPlatform,
@@ -6,7 +7,7 @@ import {
   listSupplierTypes, listContactTypes, listPendencias, atualizarDaReceita, addAddress, addPhone, addEmail,
 } from "@/services/supplierService";
 import { errMessage, type Obj, parseStr, parseNum } from "@/services/fiscalShared";
-import { validateCNPJOrCPF } from "@/utils/validation";
+import { validateCNPJOrCPF, limparDocumento } from "@/utils/validation";
 import { ExportButton } from "@/components/ui/ExportButton";
 import { lookupCnpj, type CnpjLookup } from "@/services/customerService";
 import { AbaDados } from "./fornecedor/AbaDados";
@@ -21,6 +22,8 @@ import { PendenciasDoCadastro } from "./fornecedor/PendenciasDoCadastro";
 import { ConfiguracoesFornecedor } from "./fornecedor/ConfiguracoesFornecedor";
 import { ABRANGENCIAS_BLOQUEIO, rotuloAbrangencia, abaDaPendencia, mascararDocumento, type AbaFornecedor } from "./fornecedor/formato";
 import { dataHoraBr, type AbaProps, type Feedback } from "./fornecedor/contexto";
+import { iqfResumos, type IQFResumo } from "@/services/procurementService";
+import { ClasseIqf } from "@/components/screens/inspecao/iqfClasse";
 
 const SYS_USER = "00000000-0000-0000-0000-000000000000";
 const MA_RE = /^[A-Z]{2}-\d{5}-\d$/;
@@ -90,6 +93,14 @@ export function Vsup0500Page(): JSX.Element {
   const [types, setTypes] = useState<SupplierTypeDTO[]>([]);
   const [contactTypes, setContactTypes] = useState<ContactTypeDTO[]>([]);
   const [form, setForm] = useState<SupplierDTO>(EMPTY);
+  // IQF do fornecedor aberto (VAVF0300): complementar, some se não houver.
+  const [iqf, setIqf] = useState<IQFResumo | undefined>();
+  useEffect(() => {
+    let vivo = true;
+    setIqf(undefined);
+    if (form.code) iqfResumos([form.code]).then((m) => { if (vivo) setIqf(m.get(form.code!)); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [form.code]);
   const [editing, setEditing] = useState(false);
   const [detail, setDetail] = useState<Obj | null>(null);
   const [pendencias, setPendencias] = useState<PendenciaDTO[]>([]);
@@ -152,8 +163,8 @@ export function Vsup0500Page(): JSX.Element {
     const dto: SupplierDTO = { ...form, is_active: form.is_active !== false, is_mei: form.tax_regime ? form.tax_regime === "MEI" : form.is_mei };
     try {
       if (editing) {
-        await updateSupplier(dto);
-        setFeedback({ type: "success", message: "Fornecedor atualizado." });
+        const salvo = await updateSupplier(dto);
+        setFeedback({ type: "success", message: salvo.avisos?.length ? `Fornecedor atualizado. Atenção: ${salvo.avisos.join("; ")}.` : "Fornecedor atualizado." });
         await abrir(form.code!, { recarregar: true });
       } else {
         const created = await createSupplier({ ...dto, created_by: SYS_USER });
@@ -217,6 +228,9 @@ export function Vsup0500Page(): JSX.Element {
     } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
   }
 
+  // Levantar o bloqueio destrava compra ou pagamento: é de quem aprova.
+  const podeLiberar = usePode("suprimentos", "APROVAR");
+
   async function liberar() {
     if (!form.code) return;
     setBusy(true); setFeedback(null);
@@ -234,9 +248,9 @@ export function Vsup0500Page(): JSX.Element {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return list;
-    const digitos = q.replace(/\D/g, "");
+    const doc = /\d/.test(q) ? limparDocumento(q) : ""; // CNPJ alfanumérico: compara com as letras
     return list.filter((s) => String(s.code ?? "").includes(q) || s.name.toLowerCase().includes(q) || (s.trade_name ?? "").toLowerCase().includes(q)
-      || (digitos.length > 0 && (s.document_number ?? "").replace(/\D/g, "").includes(digitos)));
+      || (doc.length > 0 && limparDocumento(s.document_number ?? "").includes(doc)));
   }, [list, search]);
 
   const props: AbaProps = { form, setF, detail, busy, editing, run, setFeedback };
@@ -268,7 +282,7 @@ export function Vsup0500Page(): JSX.Element {
             <span className="erp-tgroup-label">Ações</span>
             <button className="erp-btn erp-btn-dark" onClick={() => void salvar()} disabled={busy}>{busy && <span className="erp-spin" />}{editing ? "Salvar alterações" : "Salvar"}</button>
             {form.code && (form.blocked
-              ? <button className="erp-btn erp-btn-primary" onClick={() => void liberar()} disabled={busy}>Liberar</button>
+              ? <button className="erp-btn erp-btn-primary" onClick={() => void liberar()} disabled={busy || !podeLiberar} title={podeLiberar ? undefined : "Liberar o fornecedor bloqueado é de quem tem a permissão de aprovar em Suprimentos"}>Liberar</button>
               : <button className="erp-btn erp-btn-danger" onClick={() => setBloqueio({ scope: "TUDO", reason: "" })} disabled={busy}>Bloquear…</button>)}
           </div>
         )}
@@ -320,6 +334,8 @@ export function Vsup0500Page(): JSX.Element {
                 <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--v-border)", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                   <strong style={{ fontSize: 15 }}>{editing ? `#${form.code} ${form.name}` : "Novo fornecedor"}</strong>
                   {editing && (form.is_active === false ? <span className="erp-badge draft">Inativo</span> : <span className="erp-badge ok">Ativo</span>)}
+                  {editing && iqf && (iqf.classe || iqf.em_avaliacao) && <ClasseIqf classe={iqf.classe} iqf={iqf.iqf} emAvaliacao={iqf.em_avaliacao} prefixo
+                    situacao={`${iqf.situacao} — IQF de ${iqf.recebimentos} recebimento(s)${iqf.rnc ? `, ${iqf.rnc} RNC` : ""}; detalhes na VAVF0300`} />}
                   {form.blocked && <span className="erp-badge err" title={form.block_reason}>Bloqueado: {rotuloAbrangencia(form.block_scope ?? "TUDO").toLowerCase()}{form.block_reason ? ` — ${form.block_reason}` : ""}</span>}
                   {editing && form.document_type === "CNPJ" && (situacaoReceita
                     ? <span className={`erp-badge ${situacaoReceita.toUpperCase() === "ATIVA" ? "info" : "err"}`} title={`Consultada em ${dataHoraBr(form.registration_checked_at)}`}>Receita: {situacaoReceita}</span>

@@ -20,22 +20,36 @@ function aplicar(digitos: string, molde: string): string {
   return out;
 }
 
+/** CNPJ/CPF sem máscara: números e letras em maiúscula (CNPJ alfanumérico, IN RFB 2.229/2024). */
+export const limparDocumento = (v: string): string => (v ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+
+/** CNPJ (12 posições com letra ou número + 2 dígitos) sem o que passou do formato. */
+function cnpjDigitado(v: string): string {
+  let d = "";
+  for (const c of limparDocumento(v)) {
+    if (d.length >= 14 || (d.length >= 12 && !/[0-9]/.test(c))) break;
+    d += c;
+  }
+  return d;
+}
+
 /** CNPJ e CPF com pontuação, inclusive enquanto o usuário digita; outros tipos ficam como vieram. */
 export function mascararDocumento(valor: string, tipo: string): string {
-  if (tipo === "CNPJ") return aplicar(somenteDigitos(valor).slice(0, 14), "99.999.999/9999-99");
+  if (tipo === "CNPJ") return aplicar(cnpjDigitado(valor), "99.999.999/9999-99");
   if (tipo === "CPF") return aplicar(somenteDigitos(valor).slice(0, 11), "999.999.999-99");
   return valor;
 }
 
 function digitoOk(base: string, pesos: number[]): number {
-  const soma = pesos.reduce((s, p, i) => s + Number(base[i]) * p, 0);
+  // Cada caractere vale ASCII − 48 (CNPJ alfanumérico); número continua igual.
+  const soma = pesos.reduce((s, p, i) => s + (base.charCodeAt(i) - 48) * p, 0);
   const r = soma % 11;
   return r < 2 ? 0 : 11 - r;
 }
 
 export function cnpjValido(v: string): boolean {
-  const d = somenteDigitos(v);
-  if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+  const d = limparDocumento(v);
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(d) || /^(.)\1+$/.test(d)) return false;
   const p1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
   const d1 = digitoOk(d, p1);
   const d2 = digitoOk(d, [6, ...p1]);
@@ -43,6 +57,7 @@ export function cnpjValido(v: string): boolean {
 }
 
 export function cpfValido(v: string): boolean {
+  if (/[A-Z]/.test(limparDocumento(v))) return false; // CPF não tem letra
   const d = somenteDigitos(v);
   if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
   const conta = (n: number) => {
@@ -60,16 +75,16 @@ export const TIPOS_CHAVE_PIX: { valor: TipoChavePix; rotulo: string }[] = [
   { valor: "TELEFONE", rotulo: "Telefone" }, { valor: "ALEATORIA", rotulo: "Aleatória" },
 ];
 
-/** null quando a chave serve; senão a mensagem para o usuário. */
 /** Titular da conta (quando não é o fornecedor): nome e CPF/CNPJ juntos e válidos — mesma regra do servidor. */
 export function validarTitular(nome: string, documento: string): string | null {
-  const n = nome.trim(), d = somenteDigitos(documento);
+  const n = nome.trim(), d = limparDocumento(documento);
   if (!n && !d) return null;
   if (!n || !d) return "Informe o nome e o CPF/CNPJ do titular da conta, ou deixe os dois em branco.";
   if (!(d.length === 14 ? cnpjValido(d) : d.length === 11 && cpfValido(d))) return "O CPF/CNPJ do titular da conta não é válido.";
   return null;
 }
 
+/** null quando a chave serve; senão a mensagem para o usuário. */
 export function validarPix(tipo: string, chave: string): string | null {
   const c = (chave ?? "").trim();
   if (!c) return "Informe a chave PIX.";
@@ -120,9 +135,10 @@ export const FORMAS_PAGAMENTO: { valor: string; rotulo: string }[] = [
   { valor: "BOLETO", rotulo: "Boleto" }, { valor: "PIX", rotulo: "PIX" }, { valor: "TRANSFERENCIA", rotulo: "Transferência (TED)" },
   { valor: "DEBITO_AUTOMATICO", rotulo: "Débito automático" }, { valor: "CARTAO", rotulo: "Cartão" }, { valor: "DINHEIRO", rotulo: "Dinheiro" },
 ];
-// "Novos pedidos" (PEDIDO) volta quando o pedido e a cotação conferirem o bloqueio.
+// O que cada abrangência impede: TUDO = compra + entrada + pagamento.
 export const ABRANGENCIAS_BLOQUEIO: { valor: string; rotulo: string; explica: string }[] = [
-  { valor: "TUDO", rotulo: "Tudo", explica: "não dá entrada em nota e não paga" },
+  { valor: "TUDO", rotulo: "Tudo", explica: "não compra, não dá entrada em nota e não paga" },
+  { valor: "PEDIDO", rotulo: "Novas compras", explica: "não aceita pedido, cotação nem OS de terceiro; o que já foi pedido ainda entra e é pago" },
   { valor: "RECEBIMENTO", rotulo: "Recebimento", explica: "não dá entrada em nota do fornecedor" },
   { valor: "PAGAMENTO", rotulo: "Pagamento", explica: "segura os pagamentos ao fornecedor" },
 ];

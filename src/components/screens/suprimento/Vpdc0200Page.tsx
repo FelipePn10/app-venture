@@ -1,4 +1,5 @@
 import { cobrancaIniciada } from "@/utils/reforma2027";
+import { usePodeExplicitamente } from "@/store/acessoStore";
 import { HistoricoComprasPanel } from "./pedido/HistoricoComprasPanel";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMyEmployee } from "@/services/employeeService";
@@ -17,12 +18,13 @@ import {
   loadItems, loadSuppliers, loadWarehouses, loadShippingCarriers, loadBuyers,
   loadPaymentConditions, loadCostCenters, loadItemClassifications,
   loadInvoiceTypes, loadEmployees, loadSalesOrders,
-  loadPurchaseRequisitions, loadPurchaseQuotations, loadSupplierContracts,
+  loadPurchaseRequisitions, loadPurchaseQuotations, loadContractsDoFornecedor,
   loadPlannedOrders, loadProductionOrders,
 } from "@/services/lookups";
 import { getRequisition, type RequisitionItemDTO } from "@/services/purchaseRequisitionService";
 import { HistoricoPrecoPanel } from "./pedido/HistoricoPrecoPanel";
 import { PedidoNotasPanel } from "./pedido/PedidoNotasPanel";
+import { AcompanhamentoDoPedidoPanel } from "./pedido/AcompanhamentoDoPedidoPanel";
 import { RecebimentoFisicoPanel } from "./pedido/RecebimentoFisicoPanel";
 import { PrevisaoPagamentosPanel } from "./pedido/PrevisaoPagamentosPanel";
 import { PedidoEnvioPanel } from "./pedido/PedidoEnvioPanel";
@@ -30,6 +32,8 @@ import { FollowupLinha } from "./pedido/FollowupLinha";
 import { AcompanhamentoEntregas } from "./pedido/AcompanhamentoEntregas";
 import { SugestoesMRP } from "./pedido/SugestoesMRP";
 import { hojeLocal } from "@/utils/dataLocal";
+import { iqfResumos, type IQFResumo } from "@/services/procurementService";
+import { ClasseIqf } from "@/components/screens/inspecao/iqfClasse";
 
 /**
  * VPDC0200 — Pedido de Compra.
@@ -77,7 +81,7 @@ const num = (v?: number) => (v ?? 0).toLocaleString("pt-BR", { maximumFractionDi
 
 /** Situações do pedido, na ordem em que acontecem. */
 const SITUACAO_ROTULO: Record<string, string> = {
-  DRAFT: "Rascunho", PENDING: "Pendente", BLOCKED: "Bloqueado por alçada",
+  DRAFT: "Rascunho", REQUESTED: "Aguardando aprovação", PENDING: "Pendente", BLOCKED: "Bloqueado por alçada",
   APPROVED: "Aprovado", PARTIAL: "Atendido em parte", RECEIVED: "Recebido",
   CANCELLED: "Cancelado", CLOSED: "Encerrado",
 };
@@ -108,13 +112,27 @@ const SITUACAO_LINHA: Record<string, string> = {
 type EdicaoLinha = { code: number; qtd: string; preco: string; desc: string; ipi: string; entrega: string; almox: string };
 
 export function Vpdc0200Page(): JSX.Element {
+  // Autorizar a alçada: o administrador ou quem tem "autorizar" em Suprimentos num perfil.
+  const autoriza = usePodeExplicitamente("suprimentos", "AUTORIZAR");
   const [visao, setVisao] = useState<VisaoCompras>("pedidos");
   const [aba, setAba] = useState<Aba>("capa");
   const [acompanhando, setAcompanhando] = useState<number | null>(null);
   const [pedidos, setPedidos] = useState<PurchaseOrderDTO[]>([]);
   const [capa, setCapa] = useState<PurchaseOrderDTO>({ ...CAPA_INICIAL });
+  // Classe do IQF do fornecedor (VAVF0300): B avisa, C pede autorização, D
+  // pede autorização ou bloqueia, conforme os critérios da empresa.
+  const [iqfFornecedor, setIqfFornecedor] = useState<IQFResumo | undefined>(undefined);
+  useEffect(() => {
+    let vivo = true;
+    setIqfFornecedor(undefined);
+    const code = capa.supplier_code;
+    if (code) iqfResumos([code]).then((m) => { if (vivo) setIqfFornecedor(m.get(code)); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [capa.supplier_code]);
   const [itens, setItens] = useState<PurchaseOrderItemDTO[]>([]);
   const [itemForm, setItemForm] = useState({ ...ITEM_INICIAL });
+  // A linha só aponta para contrato ATIVO do fornecedor do pedido (VCON0200).
+  const contratosDoFornecedor = useMemo(() => loadContractsDoFornecedor(capa.supplier_code), [capa.supplier_code]);
   const [itensDaRequisicao, setItensDaRequisicao] = useState<RequisitionItemDTO[]>([]);
   const [aberto, setAberto] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -404,20 +422,23 @@ export function Vpdc0200Page(): JSX.Element {
               onClick={() => void executar(async () => {
                 const r = unwrapObject(await approveOrder(aberto));
                 const alcada = String(r["alcada_status"] ?? r["AlcadaStatus"] ?? "").toUpperCase();
+                const msg = String(r["message"] ?? "");
                 await abrir(aberto);
                 await carregarLista();
                 // Depois de recarregar, porque `abrir` emite o próprio aviso.
                 setFeedback(
                   alcada === "B"
-                    ? { type: "info", message: "Pedido acima da alçada do comprador — bloqueado até a autorização superior." }
+                    ? { type: "info", message: /IQF/.test(msg) ? `Fornecedor ${msg.replace(/^fornecedor /, "")} — bloqueado até a autorização superior.` : "Pedido acima da alçada do comprador — bloqueado até a autorização superior." }
+                    : /IQF/.test(msg)
+                    ? { type: "info", message: msg.charAt(0).toUpperCase() + msg.slice(1) + "." }
                     : alcada === "R"
                       ? { type: "error", message: "Valor acima do teto absoluto da alçada: nem a autorização superior libera." }
                       : { type: "success", message: "Pedido aprovado." },
                 );
               })}>Aprovar</button>
             <button className="erp-btn erp-btn-dark"
-              disabled={busy || capa.alcada_status !== "B"}
-              title={capa.alcada_status === "B" ? "Libera o pedido bloqueado pela alçada" : "Só vale para pedido bloqueado por alçada"}
+              disabled={busy || capa.alcada_status !== "B" || !autoriza}
+              title={capa.alcada_status !== "B" ? "Só vale para pedido bloqueado por alçada" : autoriza ? "Libera o pedido bloqueado pela alçada" : "Autorizar a alçada é do administrador ou de quem tem a permissão de autorizar em Suprimentos"}
               onClick={() => void executar(async () => {
                 await authorizeOrder(aberto);
                 await abrir(aberto);
@@ -524,6 +545,12 @@ export function Vpdc0200Page(): JSX.Element {
                       <label className="erp-label erp-req">Fornecedor</label>
                       <LookupField value={capa.supplier_code} onChange={(c) => setC("supplier_code", c ? Number(c) : undefined)}
                         loader={loadSuppliers} entityLabel="fornecedor" placeholder="Quem vende…" />
+                      {iqfFornecedor && (iqfFornecedor.classe || iqfFornecedor.em_avaliacao) && <span className="erp-field-hint" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                        <ClasseIqf classe={iqfFornecedor.classe} iqf={iqfFornecedor.iqf} emAvaliacao={iqfFornecedor.em_avaliacao} prefixo situacao={iqfFornecedor.situacao} />
+                        {iqfFornecedor.classe === "B" && "aprovado com ressalva: acompanhe a entrega"}
+                        {iqfFornecedor.classe === "C" && "restrito: a aprovação pede autorização superior"}
+                        {iqfFornecedor.classe === "D" && "reprovado: a aprovação pede autorização ou o pedido é recusado (critérios da VAVF0300)"}
+                      </span>}
                     </div>
                     <div className="erp-field erp-c2">
                       <label className="erp-label erp-req">Emissão</label>
@@ -658,6 +685,7 @@ export function Vpdc0200Page(): JSX.Element {
               {aba === "notas" && aberto && (situacao === "APPROVED" || situacao === "PARTIAL") && (
                 <RecebimentoFisicoPanel code={aberto} itens={itens} nomeItem={nomeItem} aoReceber={() => void abrir(aberto)} />
               )}
+              {aba === "notas" && aberto && <AcompanhamentoDoPedidoPanel code={aberto} itens={itens} />}
               {aba === "notas" && aberto && <PedidoNotasPanel code={aberto} itens={itens} nomeItem={nomeItem} />}
               {aba === "pagamentos" && aberto && <PrevisaoPagamentosPanel code={aberto} />}
               {aba === "envio" && aberto && (
@@ -810,7 +838,8 @@ export function Vpdc0200Page(): JSX.Element {
                         <label className="erp-label">Contrato de fornecimento</label>
                         <LookupField value={Number(itemForm.contract_code) || undefined}
                           onChange={(c) => setItemForm((f) => ({ ...f, contract_code: c ? String(c) : "" }))}
-                          loader={loadSupplierContracts} entityLabel="contrato" placeholder="Nenhum" clearable />
+                          loader={contratosDoFornecedor} entityLabel="contrato" placeholder="Nenhum" clearable />
+                        {itemForm.contract_code && !itemForm.unit_price.trim() && <span className="erp-hint">Sem preço informado, vale o preço do contrato.</span>}
                       </div>
                       <div className="erp-field erp-c3">
                         <label className="erp-label">Ordem planejada (MRP)</label>

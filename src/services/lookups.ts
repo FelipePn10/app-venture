@@ -19,6 +19,7 @@ import { listEmployees, listEmployeesByRole } from '@/services/employeeService';
 import { listOperations } from '@/services/manufacturingRoutingService';
 import { listCrpPlans } from '@/services/crpService';
 import { listPriceTables } from '@/services/purchasingMasterService';
+import { listOrders } from '@/services/purchaseOrderService';
 
 /**
  * Fontes de dados para o componente <LookupField>: em vez de o usuário digitar
@@ -832,6 +833,13 @@ export const loadSupplierContracts = cached(() =>
   loadEndpoint('/api/procurement/supplier-contracts', ['contract_number', 'ContractNumber', 'description', 'Description'], ['status', 'Status']),
 );
 
+/** Contratos ATIVOS do fornecedor — os únicos que a linha do pedido aceita. */
+export function loadContractsDoFornecedor(fornecedor?: number): () => Promise<LookupOption[]> {
+  if (!fornecedor) return async () => [];
+  return () => loadEndpoint(`/api/procurement/supplier-contracts?supplier_code=${fornecedor}&status=ACTIVE`,
+    ['contract_number', 'ContractNumber', 'description', 'Description'], ['valid_to', 'ValidTo']);
+}
+
 /**
  * Ordens de fabricação. O valor é o id interno (o que as rotas da OF esperam);
  * o rótulo é o NÚMERO da OF e o item — antes mostrava só o código do item e
@@ -857,6 +865,27 @@ export const loadProductionOrders = cached(async () => {
 export const loadShipmentLoads = cached(() =>
   loadEndpoint('/api/shipments/loads', ['description', 'Description', 'status_label'], ['vehicle_plate', 'driver_name']),
 );
+
+/**
+ * Pedidos de compra que podem receber material (aprovados ou recebidos em
+ * parte), com o nome do fornecedor — a doca escolhe o pedido na lista em vez
+ * de decorar o número. Com fornecedor, só os dele.
+ */
+export function loadPedidosAReceber(fornecedor?: number): LookupLoader {
+  return async () => {
+    const [pedidos, fornecedores] = await Promise.all([listOrders(), loadSuppliers()]);
+    const nome = new Map(fornecedores.map((f) => [String(f.code), f.label]));
+    const dia = (s?: string) => (s ? s.slice(0, 10).split('-').reverse().join('/') : '—');
+    return pedidos
+      .filter((p) => (p.status === 'APPROVED' || p.status === 'PARTIAL') && (!fornecedor || p.supplier_code === fornecedor) && p.code)
+      .map((p) => ({
+        code: p.code!,
+        displayCode: p.order_number ?? p.code,
+        label: `Pedido ${p.order_number ?? p.code} — ${nome.get(String(p.supplier_code)) ?? `fornecedor ${p.supplier_code ?? '?'}`}`,
+        sub: `${p.status === 'PARTIAL' ? 'recebido em parte' : 'aprovado'} · emitido ${dia(p.emission_date)} · entrega ${dia(p.delivery_date)}`,
+      }));
+  };
+}
 
 export const loadPurchaseOrders = cached(() =>
   loadEndpoint('/api/purchase-order/list', ['status', 'Status'], ['emission_date', 'EmissionDate']),
@@ -949,6 +978,22 @@ export const loadChartOfAccounts = cached(async () => {
     .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR', { numeric: true }));
 });
 
+/**
+ * Plano de contas pelo CÓDIGO contábil (3.1.02), não pelo id: é o que o
+ * fornecedor guarda como conta financeira e o que a nota de entrada procura.
+ */
+export const loadChartOfAccountsByCode = cached(async () => {
+  const { listPlanoContas } = await import('@/services/financialService');
+  return (await listPlanoContas())
+    .filter((p) => p.codigo)
+    .map((p) => ({
+      code: p.codigo,
+      label: `${p.codigo} — ${p.descricao}`,
+      sub: p.tipo ? `${p.tipo}${p.natureza ? ` · ${p.natureza}` : ''}` : undefined,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR', { numeric: true }));
+});
+
 /** Centros de custo. */
 export const loadFinancialCostCenters = cached(async () => {
   const { listCentrosCusto } = await import('@/services/financialService');
@@ -982,9 +1027,11 @@ export const loadFiscalExits = cached(async () => {
 });
 
 /** Notas fiscais de ENTRADA, pelo número e pelo emitente. */
+// Busca enxuta das notas de entrada (só número, emitente, data, valor e situação):
+// a lista completa da VFIS0210 é do Fiscal e traz impostos e parcelas.
 export const loadFiscalEntries = cached(async () => {
-  const { listEntries } = await import('@/services/nfeService');
-  return (await listEntries())
+  const { lookupEntries } = await import('@/services/nfeService');
+  return (await lookupEntries())
     .map((e) => ({
       code: e.id,
       label: `NF ${e.numero_nf}${e.serie ? `/${e.serie}` : ''}`,

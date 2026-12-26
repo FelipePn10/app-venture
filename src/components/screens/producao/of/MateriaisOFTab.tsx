@@ -6,7 +6,7 @@ import { CuidadosDosItens } from "@/components/system/CuidadosDosItens";
 import { Painel, Selo, Vazio } from "../../planejamento/planUi";
 import { data, num } from "../../planejamento/planFormat";
 import { SITUACAO_FALTA } from "./operacao";
-import { type MaterialDaOF } from "./materiais";
+import { type MaterialDaOF, socorroDaFalta } from "./materiais";
 import { type MaterialForm } from "./OfTabs";
 
 /**
@@ -46,7 +46,8 @@ export function MateriaisOFTab(p: {
               <td className="num">{l.falta > 0 ? num(l.falta) : <Selo tom="ok">Saiu</Selo>}</td>
               <td className="num">{l.falta > 0 ? (l.faltaSaldo > 0 ? <strong className="vpl-tom-danger" title={`Faltam ${num(l.faltaSaldo)} no estoque`}>{num(l.disponivel)} · falta {num(l.faltaSaldo)}</strong> : num(l.disponivel)) : "—"}
                 {l.falta > 0 && l.reservado > 0 && <span className="vpl-sub" title="Peça fabricada pela OF do componente, guardada para esta ordem">{num(l.reservado)} reservado para esta OF</span>}
-                {l.falta > 0 && l.comprometido > 0 && <span className="vpl-sub" title="O que as ordens que começam antes vão consumir">{num(l.comprometido)} para OFs da frente</span>}</td>
+                {l.falta > 0 && l.comprometido > 0 && <span className="vpl-sub" title="O que as ordens que começam antes vão consumir">{num(l.comprometido)} para OFs da frente</span>}
+                {socorroDaFalta(l, of.start_date).map((s) => <span key={s.texto} className={`vpl-sub vpl-tom-${s.tom}`} title="Pedidos de compra aprovados com saldo (primeira entrega prevista) e material que já chegou e espera a inspeção">{s.texto}</span>)}</td>
               <td>{l.almoxarifado ? <EntityName code={l.almoxarifado} loader={loadWarehouses} prefix="Depósito" showCode={false} /> : "—"}</td>
               <td title={l.automatica ? "Sai sozinho no apontamento (proporcional) e na entrega final" : "Sai pela requisição ou pelo consumo lançado abaixo"}>{l.automatica ? "Automática" : "Manual"}</td>
               {p.gestor && <td className="vpl-actions">

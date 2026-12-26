@@ -456,8 +456,8 @@ export const ERP_SCREENS: ErpScreen[] = [
   },
   {
     code: "VATC0320",
-    title: "Recuperação junto ao Fornecedor",
-    description: "Cobrar do fornecedor o custo da garantia de componente com falha: reclamação, aceite ou recusa e ressarcimento.",
+    title: "Reclamações ao Fornecedor",
+    description: "Reclamar ao fornecedor a avaria, falta ou item errado da entrega e a falha em garantia: fotos, PDF para enviar, prazo de resposta, aceite ou recusa e ressarcimento.",
     module: "assistencia",
   },
   {
@@ -521,13 +521,13 @@ export const ERP_SCREENS: ErpScreen[] = [
   {
     code: "VCON0200",
     title: "Contratos de Fornecedores",
-    description: "Cadastrar contratos com fornecedores para acompanhamento de quantidades contratadas e recebidas.",
+    description: "Cadastrar contratos com fornecedores, acompanhar o saldo e programar o pedido ou título do mês, a renovação automática e o reajuste pelo índice.",
     module: "suprimento",
   },
   {
     code: "VAVR0200",
-    title: "Aviso de Recebimento",
-    description: "Agendar doca, informar itens esperados, acompanhar conferência e tratar divergências antes da entrada fiscal.",
+    title: "Conferência e Aviso de Recebimento",
+    description: "Conferir o que chegou contra o pedido de compra e já dar entrada; agendar o recebimento e tratar divergências.",
     module: "suprimento",
   },
 
