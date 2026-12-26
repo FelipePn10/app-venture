@@ -182,7 +182,7 @@ regra de cada linha.
 | [VATC0100](#vatc0100--base-instalada) | Base Instalada | Equipamentos por número de série: onde estão, em que nota foram vendidos, instalação, transferência, baixa e histórico. |
 | [VATC0300](#vatc0300--ordem-de-serviço) | Ordem de Serviço | Atendimento do chamado no cliente ou na fábrica: agenda, técnico, horas, peças do estoque, despesas, garantia e faturamento. |
 | [VATC0310](#vatc0310--sla-da-assistência) | SLA da Assistência | Prazo de resposta e de solução do chamado por prioridade e por cliente; painel de chamados em risco e vencidos. |
-| [VATC0320](#vatc0320--recuperação-junto-ao-fornecedor) | Recuperação junto ao Fornecedor | Cobrar do fornecedor o custo da garantia de componente com falha: reclamação, aceite ou recusa e ressarcimento. |
+| [VATC0320](#vatc0320--reclamações-ao-fornecedor) | Reclamações ao Fornecedor | Reclamar ao fornecedor a avaria, falta ou item errado da entrega e a falha em garantia: fotos, PDF para enviar, prazo de resposta, aceite ou recusa e ressarcimento. |
 | [VATC0400](#vatc0400--indicadores-do-pós-venda) | Indicadores do Pós-venda | Custo da garantia por item, defeito e lote, recuperado de fornecedores, taxa de falha, MTBF, SLA cumprido e tempo de atendimento. |
 | [VATC0280](#vatc0280--cadastro-de-chamados) | Cadastro de Chamados | Cadastrar chamados com dados do consumidor, tipo, garantia, motivo, responsável e posição. |
 
@@ -265,8 +265,8 @@ regra de cada linha.
 | [VSUP0130](#vsup0130--fornecedor-preferencial-por-item) | Fornecedor Preferencial por Item | Vincular fornecedores a um item com ranking de preferência, código/descrição/UM do item no fornecedor e lead time. |
 | [VSUP0300](#vsup0300--solicitação-de-compra) | Solicitação de Compra | Registrar solicitações de compra (itens com saldo/atendimento) e gerar pedidos agrupando por fornecedor. |
 | [VSUP0400](#vsup0400--cotação-de-compra) | Cotação de Compra | Liberar itens para cotação, registrar preços por fornecedor, selecionar o vencedor e gerar pedidos. |
-| [VCON0200](#vcon0200--contratos-de-fornecedores) | Contratos de Fornecedores | Cadastrar, consultar o saldo, baixar saldo e encerrar contratos com fornecedores. |
-| [VAVR0200](#vavr0200--aviso-de-recebimento) | Aviso de Recebimento | Agendar doca, informar itens esperados, acompanhar conferência e tratar divergências antes da entrada fiscal. |
+| [VCON0200](#vcon0200--contratos-de-fornecedores) | Contratos de Fornecedores | Cadastrar, consultar o saldo e encerrar contratos; programar o pedido ou título do mês no dia útil, a renovação automática e o reajuste pelo índice. |
+| [VAVR0200](#vavr0200--conferência-e-aviso-de-recebimento) | Conferência e Aviso de Recebimento | Conferir o que chegou contra o pedido escolhido na lista e já dar entrada; agendar o recebimento e tratar divergências. |
 
 **[Almoxarifado](#almoxarifado)** — Almoxarifados, estoque, inventário, lotes, expedição e o material de terceiros (beneficiamento).
 
@@ -300,7 +300,7 @@ regra de cada linha.
 | [VINS0300](#vins0300--lotes-de-inspeção) | Lotes de Inspeção | Lote único de inspeção (recebimento, processo, final): resultados por unidade da amostra, avaliação NBR 5426 e decisão de uso que libera o estoque. |
 | [VINS0110](#vins0110--amostragem-nbr-5426) | Amostragem NBR 5426 | Calculadora da norma, procedimentos de amostragem e severidade (normal, apertada, atenuada) por item e fornecedor. |
 | [VINS0200](#vins0200--cadastro-do-roteiro-de-inspeção) | Cadastro do Roteiro de Inspeção | Roteiro de inspeção de recebimento por item ou classificação e planos de inspeção de processo e final com as características a medir. |
-| [VAVF0300](#vavf0300--avaliação-de-fornecedores) | Avaliação de Fornecedores | IQF calculado do histórico, histórico de avaliações e homologação do fornecedor. |
+| [VAVF0300](#vavf0300--avaliação-de-fornecedores) | Avaliação de Fornecedores | Painel com o ranking dos fornecedores, avaliação de cada recebimento (prazo, quantidade, qualidade, preço, documentação, atendimento), IQF com classe A/B/C/D, relatório em PDF, histórico, critérios e homologação. |
 
 ### Administrativo & Financeiro
 
@@ -1004,30 +1004,87 @@ fecha quando a retomada da pausa empurra o prazo.
 
 ---
 
-#### VATC0320 — Recuperação junto ao Fornecedor
+#### VATC0320 — Reclamações ao Fornecedor
 
-**Para que serve.** Cobrar do fornecedor o custo da garantia quando a falha foi
-de um componente comprado dele (célula de carga, motor, rolamento…). É a
-recuperação de garantia do SAP e da Oracle.
+**Para que serve.** Um lugar só para cobrar o fornecedor: a **entrega** que
+chegou com avaria, falta ou item errado (conferência da VAVR0200) e o
+**componente em garantia** que falhou no cliente (OS da VATC0300). Junta as
+fotos, gera o PDF para enviar, controla o prazo de resposta e registra o
+ressarcimento.
 
-**Como nasce.** Na OS concluída (VATC0300), em *Qualidade e fornecedor*,
-escolha o fornecedor e o valor (sugere o custo da garantia da OS) e clique
-**Cobrar do fornecedor**. A reclamação herda da OS o chamado, o item e a CAPA
-ligada.
+**Como nasce.**
+- **Do recebimento:** na própria conferência (VAVR0200) ou no quadro *Divergências da
+  aba *Divergências a reclamar* desta tela — marque as divergências de um mesmo
+  pedido, escolha o que a empresa exige (troca, devolução com crédito,
+  abatimento, ressarcimento), o prazo em dias úteis e **Abrir reclamação**. O
+  valor é a quantidade com problema vezes o preço do pedido; excesso entra sem
+  valor. Cada divergência entra em uma reclamação só.
+- **Da garantia:** na OS concluída (VATC0300), *Cobrar do fornecedor*. Só OS
+  concluída (ou faturada) gera reclamação, e cada OS entra em uma reclamação só
+  (a recusada pode ser cobrada de novo).
+- **Da inspeção:** lote de inspeção do recebimento (VINS0300) com peças
+  rejeitadas ou sucateadas aparece em *Divergências a reclamar* como
+  **Reprovado na inspeção**; a reclamação sai com origem Inspeção.
 
-**Andamento.**
-- **Reclamada → Aceita**, quando o fornecedor reconhece.
-- **Recuperada**: registre o valor recebido, a forma (nota de crédito, débito
-  em título, reposição da peça ou desconto em compra), o documento e a data. O
-  valor pode ser parcial, mas nunca maior que o reclamado.
-- **Recusada**, com a resposta do fornecedor.
+**A tela.** Indicadores no topo (em aberto, prazo vencido, falta enviar,
+recuperado, divergências a reclamar — os clicáveis filtram) e duas abas. Em
+**Divergências a reclamar** as divergências vêm agrupadas por pedido, com
+**Reclamar este pedido** e o quadro *Nova reclamação* ao lado.
 
-Recusada e recuperada são situações finais.
+**Acompanhar.** Na aba **Reclamações**, lista à esquerda (filtros por situação,
+origem, fornecedor, só as vencidas, e busca por número, fornecedor ou pedido) e
+a reclamação à direita, com o **andamento** (aberta → enviada → aceita →
+recuperada ou recusada, com as datas), divergências, **provas** (as fotos da conferência entram
+sozinhas; junte outras com legenda), **Gerar PDF para o fornecedor** e
+**Marcar como enviada**.
+
+**Resposta.** **Fornecedor aceitou**; **Registrar ressarcimento** (forma, valor,
+documento e data — na **reposição da peça** o valor pode ficar em zero);
+**Fornecedor recusou**, com a resposta. Recuperada é final; a recusa
+ainda precisa ser **tratada** (indicador *Recusas a tratar*).
+**Nota de crédito** e **débito em título** abatem o título a pagar em aberto do
+pedido; o que não couber (título já pago) vira crédito a receber do fornecedor.
+O quadro **No financeiro** mostra o título abatido ou o crédito. **Desconto em
+compra** e **reposição** não mexem no financeiro. Nota com título abatido por
+reclamação não pode ser cancelada.
+
+**Devolução de compra.** O fornecedor ressarce uma vez só: a nota de devolução
+do material que a reclamação cobra quita a reclamação (forma **Devolução de
+compra**) sem abater o título de novo; devolvida só uma parte, o débito ou a
+nota de crédito vão até o que a devolução não cobriu (a tela mostra quanto
+falta). Reclamação já ressarcida em dinheiro: a devolução do mesmo material não
+abate outra vez. Cancelar a devolução reabre a reclamação que ela quitou.
+
+**Tratar a recusa.** A recusa não encerra o assunto: o quadro *Tratar a recusa*
+pede uma decisão, sempre com justificativa, e cada decisão fica no histórico
+*Tratamento da recusa* (quando, quem, a justificativa e o que o fornecedor tinha
+respondido).
+- **Contestar** — o fornecedor está errado: a reclamação volta para *reclamada*
+  com um novo prazo (até 60 dias) e a contestação entra no PDF (*Contestação da sua resposta*).
+  Junte provas novas antes de reenviar. No máximo **duas** contestações; depois
+  disso, escolha um dos outros caminhos.
+- **O fornecedor tem razão** — o erro foi nosso: informe a causa (conferência,
+  transporte, pedido, cadastro, outro). As divergências são dispensadas e
+  **saem do IQF** do fornecedor.
+- **Assumir a perda** — a empresa fica com o prejuízo: a divergência continua
+  pesando no IQF e o valor fica registrado como perda.
+- **Cobrar da transportadora** — avaria ou falta no frete (só reclamação do
+  recebimento em que todas as divergências são avaria ou falta; não vale se quem
+  transportou foi o próprio fornecedor): escolha a transportadora (vem a do aviso de recebimento, quando informada).
+  Abre uma **nova reclamação contra a transportadora**, com o valor do prejuízo,
+  prazo de 5 dias úteis e exigência de ressarcimento; as divergências saem do
+  IQF do fornecedor. Sem pedido de compra dela, o ressarcimento vira **crédito a
+  receber da transportadora**. As duas reclamações apontam uma para a outra.
+
+Tratar a recusa pede a permissão *aprovar* em Assistência.
+
+Tratada a recusa, a reclamação fica encerrada com o desfecho na lista.
 
 **Onde aparece.** O recuperado no período abate o **custo líquido da
-garantia** nos Indicadores do Pós-venda (VATC0400).
+garantia** nos Indicadores do Pós-venda (VATC0400); a reclamação contra a
+transportadora não soma de novo o mesmo prejuízo no valor reclamado.
 
-**Telas relacionadas.** VATC0300, VATC0400, VINS0500.
+**Telas relacionadas.** VAVR0200, VATC0300, VATC0400, VAVF0300, VINS0500.
 
 ---
 
@@ -1150,7 +1207,8 @@ imposto): some das listas de escolha e volta com **Reativar**.
 
 **Passo a passo.**
 1. Clique em **+ Novo**. Em **Dados gerais** informe tipo de documento e
-   CNPJ/CPF. O **código é automático**: ao gravar, o cliente recebe o próximo
+   CNPJ/CPF. O CNPJ pode ter letras (o CNPJ novo da Receita, desde julho de 2026,
+   como 12.ABC.345/01DE-35): digite as letras normalmente. O **código é automático**: ao gravar, o cliente recebe o próximo
    código livre da sequência.
    - Com CNPJ, use **Consultar CNPJ**: o sistema preenche razão social, IE,
      regime, CNAE, e-mail e endereço e **calcula o limite de crédito**. Confira
@@ -2031,7 +2089,12 @@ estoque (entrega) move.
    sair**, disponível (com o que está **reservado para esta OF** e o que as OFs
    da frente vão consumir), almoxarifado e baixa **automática** (sai no
    apontamento e na entrega) ou **manual** (sai pela requisição ou pelo
-   consumo). OF antiga que nasceu sem lista recebe a lista da estrutura vigente
+   consumo). Quando falta saldo, a coluna Disponível também mostra o que está
+   **na inspeção** (já chegou e espera a qualidade) e o que está **a caminho**
+   (saldo dos pedidos de compra aprovados, com a primeira chegada prevista e o
+   número do pedido dela — **pelo pedido N** —, para saber de quem cobrar). Fica
+   em vermelho quando a previsão venceu, quando chega depois do início da OF,
+   quando não cobre a falta ou quando não há compra a caminho. OF antiga que nasceu sem lista recebe a lista da estrutura vigente
    sozinha; se ela já tinha produzido algo, a lista entra com baixa **manual**,
    para não lançar de uma vez o material do que já foi feito. Na mesma aba: **Consumo extra ou perda** (só para o que a baixa
    automática não cobre: material fora da lista, perda além da prevista ou
@@ -2387,7 +2450,9 @@ cálculo.
 divergir do pedido de compra e o que o sistema faz quando passa disso, e até que
 valor o pedido aprova sozinho.
 
-**Aba Tolerâncias de quantidade e preço.**
+**Aba Tolerâncias de quantidade e preço** (grava e exclui quem tem a permissão de
+aprovar em Suprimentos; avaliar é livre). Na nota de entrada, a regra vale para o
+que passou do pedido: preço acima do pedido e quantidade acima do saldo a faturar.
 1. **Nova regra:** tipo (**quantidade**, **preço do item** ou **total dos
    produtos**), a que se aplica (NF de entrada, aviso de recebimento ou os dois),
    fornecedor (opcional — vazio vale para todos), intervalo mínimo e máximo,
@@ -2470,10 +2535,18 @@ pedido) e *entrega até*.
    por unidade de estoque e o último pedido.
 4. **Origem da linha:** solicitante, requisição (e **qual linha** dela este item
    atende), cotação, contrato, ordem planejada do MRP, pedido de venda ou ordem de
-   produção.
+   produção. O **contrato** oferecido é só o ativo do fornecedor do pedido; sem
+   preço na linha, vale o contratado, e a aprovação não passa do saldo do
+   contrato (VCON0200).
 5. **Confirmar / aprovar:** passa pela **alçada do comprador**. Acima da alçada, o
    pedido fica bloqueado até a autorização superior; acima do teto absoluto, nem
-   a autorização libera.
+   a autorização libera. **Autorizar alçada** é do administrador ou de quem tem
+   a permissão de autorizar em Suprimentos no perfil. Também conta a **classe do fornecedor no IQF**
+   (VAVF0300), que aparece embaixo do fornecedor na capa: **B** aprova com um
+   aviso para acompanhar a entrega; **C** fica bloqueado até a autorização
+   superior; **D** pede a autorização ou, se a empresa ligou o bloqueio da
+   classe D, recusa o pedido — até uma homologação com justificativa na
+   VAVF0300 liberar o fornecedor.
 6. **Aba Enviar ao fornecedor:** o PDF do pedido, os e-mails do cadastro (o
    contato "de pedido de compra" vem sugerido) e o histórico de envios —
    inclusive os que falharam e por quê.
@@ -2484,6 +2557,12 @@ pedido) e *entrega até*.
    item exige) e **Registrar recebimento**. Item com roteiro de inspeção entra no
    almoxarifado de inspeção e abre o lote (VINS0300). Quando a nota chegar, a
    entrada fiscal não lança de novo o que já entrou.
+   Abaixo, o **Acompanhamento do pedido** mostra o que aconteceu depois do
+   envio: a chegada (avisos de recebimento, pela NF-e ou à mão, com o local de
+   descarga e a hora), as divergências e a decisão de cada uma, os lotes de
+   inspeção (aceito, rejeitado, tratamento) e as reclamações ao fornecedor
+   (reclamado × recuperado), cada bloco com o atalho para a sua tela
+   (VAVR0200, VINS0300, VATC0320).
 8. **Aba Pagamentos previstos:** as parcelas que o pedido ainda vai gerar.
 
 **Depois da aprovação** a capa e as linhas não mudam mais; só se **elimina o saldo**
@@ -2491,7 +2570,20 @@ de uma linha (com motivo).
 
 **Cancelar o pedido.** Os títulos a pagar ligados ao pedido (como o adiantamento)
 são cancelados junto. Não cancela se o título já teve pagamento ou se veio da NF
-de entrada — nesse caso cancele a nota primeiro.
+de entrada — nesse caso cancele a nota primeiro. O que o pedido ia comprar **volta
+para a solicitação de origem** (VSUP0300), que fica de novo com saldo para outro
+pedido ou cotação; o mesmo vale para a linha tirada do pedido antes da aprovação.
+**Eliminar o saldo** de uma linha aprovada não devolve: a compra foi encerrada.
+O segundo clique em **Cancelar** é recusado ("o pedido já foi cancelado") e não
+devolve de novo; alterar uma linha de pedido já cancelado (tela aberta antes) é
+recusado com "atualize a tela".
+
+**Linha ligada à solicitação.** Ao ligar uma linha digitada à mão a uma linha da
+solicitação (VSUP0300), o pedido leva o saldo dela: se a solicitação já foi
+comprada por outro pedido, a linha é recusada. Mudar a quantidade da linha
+acompanha a solicitação; aumentar além do saldo dela é recusado (aumente a
+solicitação ou compre a diferença em outra linha). A ligação só vale para a
+linha da solicitação do mesmo item e na mesma unidade.
 
 **Sugestões do MRP.** As ordens planejadas de compra ainda não firmes: escolha o
 fornecedor e **Gerar pedido** (passa pela alçada como qualquer pedido) ou
@@ -2510,12 +2602,14 @@ VAVR0200, VFIS0210 (NF de entrada), VFIN0200.
 
 **Para que serve.** Quem é o fornecedor, como você compra dele, como recebe a
 mercadoria e como paga. O cabeçalho mostra a situação (ativo, bloqueado e o
-quê), a situação do CNPJ na Receita e as **pendências** do cadastro — clique
-numa pendência para ir direto à aba onde ela se resolve.
+quê), a situação do CNPJ na Receita, o **IQF** com a classe (A, B ou C, da
+VAVF0300; só aparece com recebimento avaliado) e as **pendências** do cadastro —
+clique numa pendência para ir direto à aba onde ela se resolve.
 
 **Passo a passo.**
 1. **Novo fornecedor → Dados:** razão social, fantasia, pessoa e CNPJ/CPF (a
-   tela pontua o número e confere o dígito). Com CNPJ válido, **Consultar CNPJ**
+   tela pontua o número e confere o dígito; o CNPJ novo, com letras, também é
+   aceito). Com CNPJ válido, **Consultar CNPJ**
    preenche nome, inscrição estadual e regime; endereço, telefone e e-mail da
    Receita entram juntos quando você salvar. O mesmo CNPJ não pode ser
    cadastrado duas vezes na empresa.
@@ -2528,16 +2622,29 @@ numa pendência para ir direto à aba onde ela se resolve.
 3. **Salvar.** As demais abas abrem depois de salvo.
 4. **Compras:** condição de pagamento sugerida no pedido, frete, homologação,
    vencimentos com a **janela de recebimento** (de que horas a que horas o
-   caminhão pode encostar e quanto tempo a descarga leva) e o vínculo por
-   estabelecimento (conta financeira, tipo de nota, tabela de preço, IPI).
+   caminhão pode encostar e quanto tempo a descarga leva — o aviso de
+   recebimento da VAVR0200 agendado fora dela avisa) e o vínculo por
+   estabelecimento (conta financeira, tipo de nota, tabela de preço, IPI). A
+   **conta financeira** do vínculo é a sugerida na nota de entrada desse
+   fornecedor; em branco, vale a **conta financeira padrão** das Configurações.
 5. **Financeiro:** a **forma de pagamento padrão** — os títulos da nota de
-   entrada sem forma informada herdam esta — e as **contas e chaves PIX**. A
+   entrada e os lançados à mão em contas a pagar sem forma informada herdam
+   esta — e as **contas e chaves PIX**. A
    conta marcada como principal é a única usada na remessa de pagamento ao
    banco — em nome do titular dela, quando a conta é de outra pessoa ou empresa
    (informe o nome e o CPF/CNPJ do titular, os dois);
-   fornecedor que recebe por PIX ou transferência precisa ter uma. Se a forma
+   fornecedor que recebe por PIX ou transferência precisa ter uma. **Conta
+   nova ou alterada fica "Aguardando confirmação"** até outra pessoa, do
+   financeiro e com a permissão de aprovar, conferir os dados com o fornecedor
+   por um canal já conhecido e clicar em **Confirmar**. Ninguém que incluiu ou
+   alterou a conta desde a última confirmação a confirma — nem quem só corrigiu
+   o titular, nem o administrador. Enquanto isso, os títulos por PIX ou
+   transferência ficam fora da remessa, com o aviso; boleto segue. Se a forma
    padrão do fornecedor não for PIX nem transferência, título lançado para
-   boleto continua pedindo a linha digitável.
+   boleto continua pedindo a linha digitável (incluída ou trocada no título já
+   aprovado, devolve o título para a aprovação). Fornecedor com o CNPJ novo, com
+   letras, ainda não cabe no arquivo de pagamento do banco: o título aparece
+   como pendente com esse aviso — pague-o pelo internet banking.
 6. **Endereços** (comercial, cobrança, coleta/entrega) e **Contatos**: o
    telefone e o e-mail gerais da empresa e as pessoas de contato, com tipo,
    cargo e a etiqueta do pedido de compra.
@@ -2548,10 +2655,25 @@ numa pendência para ir direto à aba onde ela se resolve.
 8. **Histórico:** quem mudou o quê, quando e por quê — inclusive bloqueios e
    contas bancárias. Não pode ser apagado.
 
-**Bloquear.** O botão **Bloquear…** pede o que fica bloqueado e o motivo, que
-fica no histórico: **Recebimento** impede aprovar a nota de entrada do
-fornecedor; **Pagamento** deixa os títulos dele fora da remessa ao banco;
-**Tudo** faz os dois. **Liberar** desfaz.
+**Bloquear.** Liberar o fornecedor bloqueado é de quem tem a permissão de
+aprovar em Suprimentos (bloquear, não). O botão **Bloquear…** pede o que fica
+bloqueado e o motivo, que fica no histórico: **Novas compras** impede pedido de compra (criar, trocar
+para ele e aprovar), convite em cotação, geração de pedido pela cotação, pela
+requisição ou pela sugestão, e liberação de OS de terceiro — o que já foi
+pedido ainda entra e é pago; **Recebimento** impede aprovar a nota de entrada
+do fornecedor e receber material pelo pedido de compra (fornecedor inativo
+também não recebe); **Pagamento** deixa os títulos dele fora da remessa ao banco;
+**Tudo** faz os três. **Liberar** desfaz.
+
+**Inativar.** Desmarcar **Ativo** é recusado enquanto o fornecedor gera compra
+nesta empresa — contrato ativo ou suspenso (VCON0200), pedido aguardando
+aprovação ou com saldo a receber —, com a lista do que resolver. Título a
+pagar e reclamação em aberto não impedem: a tela avisa ao salvar.
+
+**Simples Nacional.** Na entrada da nota, se o fornecedor é optante do Simples
+(ou MEI) e a nota retém PIS, COFINS, CSLL ou IR, a conferência avisa antes de
+aprovar: optante não sofre essas retenções. INSS e ISS podem ser retidos de
+optante e não entram no aviso.
 
 **Pendências do cadastro** (barra): todos os fornecedores com algo a resolver,
 agrupados. *Trava* é o que impede um processo (pagamento por PIX sem conta,
@@ -2560,8 +2682,9 @@ contribuinte sem inscrição, CNPJ irregular); *Atenção* é o que atrapalha
 documento vencido ou vencendo).
 
 **Configurações** (barra): tipos de fornecedor, tipos de contato e os
-parâmetros de compras da empresa — inclusive com quantos dias de antecedência
-avisar do documento a vencer (padrão 30).
+parâmetros de compras da empresa: com quantos dias de antecedência avisar do
+documento a vencer (padrão 30) e a **conta financeira padrão** — a sugerida na
+nota de entrada de fornecedor sem conta no vínculo.
 
 **Telas relacionadas.** VSUP0130, VSUP0140 (transportadora), VPDC0200.
 ---
@@ -2650,11 +2773,56 @@ mesma regra vale quando a entrada de nota (VFIS0210) aprende o vínculo: ali, a
 recusa pede para desmarcar **lembrar vínculo** na linha, e a nota é lançada sem
 memorizar o código.
 
-**Laudos de qualidade** (ao abrir um vínculo): data, situação (pendente, aprovado,
-rejeitado, expirado), arquivo PDF/PNG/JPEG até 10 MB e observação. O lote de
-inspeção (VINS0300) lista e vincula esses laudos.
+**Os três campos na nota.** **Código no fornecedor** e **descrição no fornecedor**
+são o que vem impresso na nota dele: ao importar a NF-e, o item da nota é
+reconhecido pelo código no fornecedor e a descrição ajuda quem confere. A
+**identificação na nota do fornecedor** (unidade de medida e fator) converte a
+quantidade da nota para a nossa unidade. O sistema também **aprende sozinho**:
+quando o item da nota é identificado pela linha do pedido de compra e o vínculo
+ainda não tem o código do fornecedor, o código e a descrição da nota passam a
+valer no vínculo para as próximas notas. Se o código já pertence a outro item
+nosso, o sistema apenas deixa de aprender — a nota não é recusada por isso.
 
-**Telas relacionadas.** VINS0300, VFIS0210.
+**Laudos de qualidade do fornecedor** (ao abrir um vínculo) — **só consulta**:
+os laudos que o fornecedor mandou para o item, de qualquer origem — conferência
+do recebimento (VAVR0200), inspeção do lote (VINS0300) ou cadastro antigo — com data,
+pedido, lote, situação e o arquivo para baixar. O laudo nasce quando o material
+chega; esta tela não registra laudo.
+
+**Consultar por fornecedor.** Em **Consultar por**, escolha **Fornecedor** e o
+fornecedor na barra: a tela lista os itens que ele fornece hoje (vínculos ativos
+e não vencidos) com máscara, situação, ranking, cota, prazo e código no
+fornecedor, e o IQF dele no topo. Clique no item para abrir o vínculo e mudar
+ranking, cota ou bloqueio.
+
+**Desempenho (IQF).** Cada fornecedor da lista traz a etiqueta do IQF e a classe
+(A verde, B amarela, C vermelha, D vinho; "em avaliação" enquanto não tem o
+mínimo de recebimentos) calculados na VAVF0300, com a janela padrão da
+empresa. Sem nenhum fornecedor aberto, o **Comparativo dos fornecedores do item**
+põe lado a lado situação, ranking, cota, prazo de entrega, pontualidade,
+qualidade e IQF — use-o para decidir o ranking e a cota. Ao abrir um vínculo, o
+quadro **Desempenho do fornecedor** mostra cada critério; fornecedor
+preferencial na classe C ou D recebe um aviso para reavaliar. O IQF é do fornecedor
+(todos os itens dele), não só deste item.
+
+**Como o planejamento compra deste fornecedor.** Quatro campos opcionais que o
+planejamento (MRP) usa quando sugere comprar este item deste fornecedor — em
+branco, vale o cadastro do item; o pedido digitado à mão não muda:
+- **Prazo de entrega (dias úteis):** quanto ele leva para entregar. Com 10, a
+  sugestão sai 10 dias úteis do calendário industrial antes da necessidade.
+- **Quantidade mínima por pedido:** o menor pedido que ele aceita. Com 100, uma
+  falta de 30 vira sugestão de 100.
+- **Vende em múltiplos de:** caixa, rolo ou fardo fechado. Com 25, uma
+  necessidade de 110 vira 125.
+- **Parte das compras (%):** para dividir o item entre fornecedores (70 aqui e
+  30 no outro). Em branco, a escolha segue o ranking.
+
+O quadro **Na prática** resume em uma frase o que o planejamento fará. O
+**ranking 1** é o preferencial — só um fornecedor do item fica com 1; um vínculo
+novo entra no fim da fila. A **máscara** é escolhida da lista do item; em branco,
+o vínculo vale para qualquer máscara.
+
+**Telas relacionadas.** VINS0300, VFIS0210, VAVF0300, VMRP0100.
 
 ---
 
@@ -2668,7 +2836,10 @@ material; o comprador atende gerando pedidos.
    itens (item, quantidade, UM, valor sugerido).
 2. **Atender:** marque quanto atender em cada item e o fornecedor (vazio = o
    preferencial). O sistema gera um pedido de compra **por fornecedor** e
-   registra o atendimento na solicitação (saldo, situação do item).
+   registra o atendimento na solicitação (saldo, situação do item). O saldo é
+   levado no momento de gerar: clicar duas vezes, ou dois compradores atendendo
+   a mesma linha, compra uma vez só — quem chega depois vê "o saldo da
+   requisição já foi atendido por outro pedido".
 
 **Telas relacionadas.** VSUP0400 (cotação), VPDC0200.
 
@@ -2689,7 +2860,13 @@ material; o comprador atende gerando pedidos.
    custaria fechar tudo com cada um.
 4. Selecione o vencedor de cada linha (ou **Fechar tudo com…** um fornecedor) e
    gere os pedidos. A mensagem diz os números dos pedidos gerados e o que não
-   entrou, com o motivo. Também é possível registrar um preço avulso escolhendo o
+   entrou, com o motivo. A cotação gera **uma vez só**: o segundo clique é
+   recusado. A linha de solicitação já comprada por outro caminho (direto na
+   VSUP0300 ou em outra cotação) fica de fora; se nada sair, a cotação continua
+   aberta. Se a geração parar no meio (falha ao gravar o pedido de um dos
+   fornecedores), a cotação volta a ficar aberta e um novo clique gera só os
+   pedidos que faltam; o aviso cita os já gerados e diz se algum ficou em
+   rascunho (envie-o para a aprovação na VPDC0200). Linha de solicitação já atendida não entra em cotação nova. Também é possível registrar um preço avulso escolhendo o
    item da cotação na lista.
 
 **Telas relacionadas.** VSUP0300, VMRP0100, VPDC0200.
@@ -2709,31 +2886,190 @@ acordados por um período) e acompanhar o saldo de cada linha.
    vigência e índice de reajuste) e **linhas** (item, máscara, UM, quantidade
    contratada positiva, preço unitário e pedido mínimo). **Criar contrato** abre o
    contrato criado.
-3. **Contrato aberto:** cada linha com contratada, consumida e **saldo**.
-   **Baixar saldo** (só em contrato **Ativo**, sem passar do saldo) consome a
-   quantidade informada. **Mudar situação** ativa, suspende, encerra ou cancela;
-   encerrar e cancelar pedem confirmação, porque o saldo restante deixa de poder
-   ser consumido.
+   O fornecedor e os itens são os do cadastro da empresa; o preço contratado é
+   obrigatório, o pedido mínimo não passa da quantidade e o mesmo item (com a
+   mesma máscara) entra uma vez só. O contrato nasce **Rascunho** ou **Ativo** —
+   ativo precisa de linha e de vigência não vencida, e de quem tem a permissão
+   de aprovar em Suprimentos (os demais gravam em rascunho). O número não se repete para
+   o mesmo fornecedor.
+3. **Contrato aberto:** cada linha com contratada, consumida (baixa manual),
+   **em pedidos** e **saldo** (contratada − consumida − em pedidos).
+   **Baixar saldo** (só em contrato **Ativo** e vigente, sem passar do saldo)
+   consome a quantidade comprada fora do sistema. **Mudar situação** (só para
+   quem tem a permissão de aprovar em Suprimentos) mostra só
+   para onde o contrato pode ir: rascunho → ativo ou cancelado; ativo →
+   suspenso, encerrado ou cancelado; suspenso → ativo, encerrado ou cancelado.
+   Encerrado e cancelado são finais; os dois pedem confirmação.
+   **Encerrar ou cancelar** é recusado se algo do contrato for entregue ou
+   vencer nos **próximos 30 dias** — linha de pedido com saldo e entrega até lá
+   (ou sem data), pedido aguardando aprovação, liberação com falha ou programada
+   até lá, título do contrato em aberto vencendo até lá —, com a lista. Sem
+   pendência, o saldo dos pedidos com entrega depois de 30 dias é cancelado, o
+   contrato não gera mais liberações e o histórico registra o encerramento.
 
-**Telas relacionadas.** VPDC0200 (linha atende contrato).
+**No pedido de compra (VPDC0200).** A linha só aponta para contrato **ativo e
+vigente** do **fornecedor do pedido** que tenha o item (e a máscara), na mesma
+unidade. Sem preço informado, vale o do contrato. Ao **aprovar** o pedido, a
+quantidade entra em "em pedidos"; se passar do saldo, a aprovação é recusada
+dizendo o saldo. A parte cancelada da linha volta ao saldo. Pedido com linha de
+contrato não troca de fornecedor.
+
+**Programação e reajuste** (aba do contrato aberto). Diz o que o sistema faz
+sozinho com o contrato; o quadro **O que o sistema vai fazer sozinho** resume em
+frases, com a próxima liberação e o próximo reajuste.
+1. **Tipo e prazo.** **Material** gera pedido de compra; **serviço** gera título
+   a pagar. **Prazo (meses)** é a duração de cada período — sem "vigência até",
+   o fim é o início mais o prazo. Com **renovação automática**, no fim da
+   vigência o contrato ganha mais um período igual — e a quantidade contratada
+   de um período é somada de novo em cada linha. Para não renovar, use
+   **Avisar que não vamos renovar** (pede confirmação e dá para desfazer até o
+   fim): o contrato vence e para de liberar.
+2. **Reajuste de preço.** Escolha o índice — IPCA, IGP-M, INPC, IGP-DI, INCC,
+   IPC-Fipe, IPCA-15, Selic, CDI — ou **percentual fixo combinado**, de quantos
+   em quantos meses (padrão 12) e a data do próximo reajuste (em branco: o
+   aniversário do contrato). No dia, o sistema junta os meses anteriores do
+   índice (juros sobre juros) e aplica nos preços das linhas; índice negativo só
+   baixa o preço se **Baixa o preço** estiver marcado. Se algum mês ainda não foi
+   publicado, o reajuste **espera** — o histórico mostra o que falta — e é feito
+   quando o valor chegar.
+3. **Liberação programada.** Frequência (todo mês, a cada 2, 3 ou 6 meses, uma
+   vez por ano), **quando** — no Nº **dia útil** do mês ou num **dia fixo** — e o
+   mês de início. Os dias úteis são os do **calendário industrial** da empresa:
+   feriado e dia sem expediente não contam; dia fixo que cai em dia sem
+   expediente passa para o próximo dia útil (dia 31 em mês de 30 dias vira o
+   último dia). Informe a **quantidade a cada liberação** de cada linha (0 = não
+   entra) e, no material, o almoxarifado de entrega; no serviço, o vencimento
+   do título (dias depois da liberação).
+4. **No dia**, o material vira **pedido de compra aprovado** — ou aguardando
+   aprovação na VPDC0200, se a alçada ou a classe do fornecedor no IQF exigirem (preço do
+   contrato, data prometida no dia, consumindo o saldo), em nome de quem
+   cadastrou o contrato; a nota, a conferência e a entrada no estoque acontecem
+   quando o material chega (VAVR0200). O serviço vira **título a pagar** (tipo
+   "CONTRATO") na conta financeira do fornecedor. Tudo roda sozinho de hora em
+   hora; **Fazer agora o que venceu** adianta. Rodar de novo não duplica: cada
+   mês gera um documento só.
+5. **Liberações geradas** lista o mês, a data, o pedido ou título e o valor; a
+   que não saiu (sem saldo, fornecedor bloqueado, acima do teto da alçada)
+   mostra o motivo e é tentada de novo sozinha uma vez por dia — ou na hora,
+   por **Fazer agora o que venceu**. Pedido acima do limite da alçada sai
+   aguardando autorização, como o digitado. **Histórico do contrato** traz cada reajuste (índice,
+   meses usados, percentual, preço antes e depois), renovação, espera de índice
+   e aviso de não renovar.
+
+**Índices de reajuste** (botão da barra). Os valores mensais de cada índice vêm
+sozinhos do **Banco Central**, todo dia (**Buscar no Banco Central agora**
+adianta), com o acumulado de 12 meses. **Lançar à mão** um mês vale no lugar do
+oficial, só nesta empresa — para quando o índice ainda não saiu ou o contrato
+combinou outro valor; **Tirar** volta ao oficial.
+
+**Telas relacionadas.** VPDC0200 (linha atende contrato), VAVR0200, VFIN (contas
+a pagar), calendário industrial (VPRO).
 
 ---
 
-#### VAVR0200 — Aviso de Recebimento
+#### VAVR0200 — Conferência e Aviso de Recebimento
 
-**Para que serve.** Avisar a portaria e o almoxarifado do que vai chegar, agendar a
-doca e registrar as divergências na chegada.
+**Para que serve.** Conferir o que chegou contra o pedido de compra e já
+dar entrada no estoque; avisar o recebimento e o almoxarifado do que vai chegar,
+agendar a entrega e tratar as divergências.
 
-**Como usar.**
-1. **Novo aviso:** fornecedor (ou pedido de compra), transportadora, doca,
-   número da NF, data agendada e observações; **itens esperados** (item,
-   máscara, quantidade, unidade). O aviso fica na empresa em que você está
-   logado. Transportadora em branco = a do pedido de compra, se ativa.
-2. Acompanhe o aviso pela situação na lista.
-3. **Divergências:** tipo, quantidade esperada e real; depois registre a
-   **resolução** de cada uma.
+**Como o sistema sabe que chegou.** Sem pedido aberto, a aba mostra a **fila do
+recebimento**, na ordem: **chegou** (alguém clicou *Registrar chegada* no
+aviso agendado; mostra a hora), **nota lançada, falta conferir**, **NF-e emitida
+pelo fornecedor** (recebida da SEFAZ pela VFIS0620 e ainda não lançada; mostra o
+número), **atrasado** (passou a data prometida pelo fornecedor ou, sem ela, a
+de entrega da linha) e **previsto**. **Conferir** abre o pedido.
 
-**Telas relacionadas.** VPDC0200, VFIS0210, VSUP0140 (janela de recebimento).
+**De onde vem o aviso.** Ao importar o XML da NF-e do fornecedor (VFIS0210) ou
+concluir a conciliação dela, os itens que citam o pedido viram sozinhos um aviso
+**agendado** com selo **NF-e** (se havia aviso manual agendado do mesmo pedido,
+a nota o completa). O aviso manual continua para a entrega avisada por telefone.
+Quando o caminhão chega, basta clicar em *Registrar chegada*.
+
+**Aba Conferir chegada.**
+1. Escolha o **pedido de compra** na fila ou na lista (número ou nome do
+   fornecedor). O **fornecedor** vem do pedido e não se troca. O aviso com a
+   chegada registrada já vem escolhido, e o esperado de cada linha é o
+   que o aviso anunciou.
+2. A tabela mostra cada linha do pedido: o pedido, o já recebido, o **saldo** e
+   a data prometida. Ao lado, preencha o que chegou: **esperado agora** (o saldo,
+   ou o que a nota diz), **chegou**, **avariado**, **item errado**, almoxarifado
+   (vem do pedido; sem ele, o de recebimento do cadastro do item; sem esse, o de
+   estoque do item — a tela mostra a origem e permite trocar), lote, validade e,
+   na linha de baixo, corrida, certificado, checklist,
+   observação e **fotos e documentos** (foto, laudo do fornecedor ou documento).
+   A coluna **pela nota** mostra o que a nota de entrada lançou e ainda não foi
+   conferido. **Chegou tudo** preenche com o esperado.
+3. A prévia mostra o que vai entrar e as divergências. **Confirmar conferência**
+   dá a entrada do que chegou bom (até o saldo) e registra sozinho as
+   divergências — **falta** (chegou menos que o esperado), **excesso** (acima do
+   saldo, não entra), **avaria** (não entra) e **item errado** (nada entra) —
+   que vão para a avaliação do fornecedor (VAVF0300). O aviso escolhido fica
+   liberado, com a quantidade recebida. Avaria sem foto é avisada antes de
+   gravar; a mesma conferência não é gravada duas vezes.
+4. **Nota antes da conferência:** a conferência confirma o que a nota lançou e
+   tira do estoque o que não chegou bom. A **avaria que a nota fatura** vai
+   para o almoxarifado de rejeição (localização Rejeição — obrigatório ter um) e
+   sai pela devolução de compra; não volta para a fila do recebimento. Nota de material já conferido não pode
+   ser cancelada (use nota complementar ou de devolução). O administrador pode
+   ligar **Exigir a conferência antes de aprovar a nota**.
+5. **Reclamar ao fornecedor:** com divergências, escolha o que exigir e o prazo,
+   **Abrir reclamação** e **Gerar PDF para o fornecedor** (acompanhamento na
+   VATC0320).
+
+**Aba Avisos e divergências.** À esquerda fica a **agenda de chegada** e à direita o aviso aberto.
+1. **Agenda:**
+   - o resumo do dia mostra quantos **chegam hoje**, quantos estão **atrasados** (agendado com a hora vencida) e quantos **esperam conferência**;
+   - busque por aviso, pedido, NF, local ou fornecedor;
+   - filtros: **Em aberto** (padrão), **Atrasados**, **Chegou**, **Com divergência**, Agendado, Bloqueado, Conferido e Todos;
+   - o que precisa de alguém vem primeiro;
+   - cada aviso mostra os selos **atrasado** e **NF-e** e as divergências pendentes;
+   - **Registrar chegada** fica direto na lista.
+2. **Aviso aberto:**
+   - andamento Agendado → Chegou → Em conferência → Conferido;
+   - **Conferir agora** leva à conferência;
+   - dados da chegada;
+   - itens esperados × recebidos, com a **Diferença** (ok, falta ou sobra).
+   **Passar para** só oferece as situações permitidas:
+   - agendado → chegou, bloqueado ou cancelado;
+   - chegou → agendado (desfaz a chegada), em conferência, bloqueado ou cancelado;
+   - em conferência → chegou ou bloqueado;
+   - bloqueado → agendado, chegou, em conferência ou cancelado.
+   **Conferido** só pela conferência da chegada; conferido e cancelado são finais.
+3. **Divergências:** só as do aviso aberto.
+   - A conferência registra falta, sobra e avaria sozinha; a inspeção registra **Reprovado na inspeção**.
+   - Decida por botão:
+     - **Devolver tudo** ou **Devolver parte**: emitir a NF-e de devolução na VFIS0210;
+     - **Debitar**: abrir a reclamação na VATC0320;
+     - **Aceitar**;
+     - **Dispensar**: sai do IQF.
+   - A divergência levada a uma reclamação ao fornecedor (VATC0320) aparece como
+     **Em reclamação nº X**: não conta como "a decidir" nem gera aviso
+     automático, e é decidida na reclamação. Recusada a reclamação, o aviso
+     manda **tratar a recusa na VATC0320**.
+   - Decide o **comprador** (permissão *aprovar* em Suprimentos). Quem só recebe
+     registra e vê **Aguardando a decisão do comprador**.
+   - Aceita ou dispensada, a divergência sai de *Divergências a reclamar* da
+     VATC0320. A marcada para **debitar** continua lá.
+   - Em **Registrar divergência à mão** entram atraso, preço e documento.
+   - Com **Conta no IQF**, a divergência zera o critério dela na VAVF0300: falta, sobra e item errado na quantidade; avaria e reprovação na qualidade; atraso no prazo; preço e documento na documentação. O tipo **Outra** não pontua.
+4. **+ Novo aviso** (para o que vem sem NF-e, ou para reservar horário):
+   - escolha o pedido de compra: o fornecedor e os itens esperados vêm do saldo dele. Sem pedido, informe o fornecedor e os itens;
+   - informe data, local de descarga, transportadora (em branco, a do pedido), NF e observações.
+5. **Avisos automáticos** (para quem a empresa assinar nas notificações):
+   - **Pedido de compra atrasado**: compras e produção;
+   - **Divergência no recebimento**: compras;
+   - **Inspeção de recebimento pendente**, lote aberto há mais de 24 h (ajustável): qualidade e produção;
+   - **Lote bloqueado ou reprovado**, com o tratamento ainda não decidido: qualidade e compras.
+   Cada aviso diz quais OFs esperam o material e se encerra sozinho quando o motivo some.
+
+**Janela de recebimento.** Se o fornecedor tem janela nos vencimentos da
+VSUP0500 (aba Compras), o aviso agendado antes do início, depois do fim, ou com
+a descarga terminando depois do fim é gravado com um **aviso** na tela — o
+recebimento pode combinar outro horário.
+
+**Telas relacionadas.** VPDC0200, VFIS0210, VSUP0500 (janela de recebimento),
+VAVF0300 (avaliação de fornecedores).
 
 ---
 
@@ -3105,7 +3441,10 @@ medição com instrumento inválido.
    de inspeção — ex.: PAQUÍMETRO), faixa, resolução, **EMA** (erro máximo
    admissível) e frequência de calibração.
 2. **Registrar calibração:** data, executor, laboratório, certificado (obrigatório
-   em calibração externa), erro e incerteza.
+   em calibração externa), erro e incerteza. Em calibração **externa**, escolha o
+   laboratório pelo cadastro de fornecedores (VSUP0500): ele precisa estar ativo
+   e liberado para compras; sem o nome escrito, vale o nome do fornecedor. A
+   lista de calibrações mostra o laboratório com o código do fornecedor.
    - Com erro e EMA, o sistema decide: aprovada se |erro| + incerteza ≤ EMA.
    - **Aprovada:** marca a próxima calibração e desbloqueia o instrumento.
    - **Reprovada:** **bloqueia** o instrumento e mostra o **impacto** — os lotes
@@ -3116,9 +3455,17 @@ medição com instrumento inválido.
    calibração.
 4. **Baixar** o instrumento que saiu de uso.
 
-**Na inspeção.** O instrumento usado precisa estar ativo, com calibração em dia e
-ser do grupo da característica. A exigência só vale quando a empresa já
-cadastrou instrumentos daquele grupo.
+**Onde o cadastro é usado.**
+- **No roteiro de inspeção (VINS0200):** cada característica medida diz o
+  **grupo** de instrumento que a mede (ex.: PAQUÍMETRO).
+- **Nos resultados do lote (VINS0300):** ao registrar a medida, o inspetor escolhe
+  o instrumento. Ele precisa estar ativo, com calibração em dia e ser do grupo da
+  característica; instrumento bloqueado, vencido ou de outro grupo é recusado. A
+  exigência só vale quando a empresa já cadastrou instrumentos daquele grupo.
+- **Na calibração reprovada:** o **impacto** usa esses registros para listar os
+  lotes medidos com o instrumento desde a última calibração boa — é a lista do
+  que reavaliar.
+- **No laboratório:** a calibração externa usa o fornecedor cadastrado (VSUP0500).
 
 ---
 
@@ -3170,8 +3517,28 @@ de processo e final, os resultados e a **decisão de uso** que libera o estoque.
   fornecedor escolhidos pela busca, quantidade, almoxarifado de inspeção e
   lote/corrida).
 
-**Consultar.** A lista filtra por situação, origem, item e fornecedor; o botão
-Exportar leva a lista para planilha ou PDF.
+**A fila da inspeção.** No topo, os indicadores **Produção parada** (lote cujo
+item uma OF liberada já devia estar consumindo), **Produção precisa** (OF futura
+espera o item), **Em inspeção** e **Esperando mais de 24 h**. À esquerda, a fila:
+os lotes abertos que seguram produção vêm primeiro, depois a OF mais próxima e o
+lote mais antigo. Cada linha mostra o nome do item, a quantidade, o fornecedor,
+o pedido, a NF, há quanto tempo espera, quantas OFs dependem dele e a amostra
+(n e Ac) ou *Skip-lot*. Filtre por situação, origem, item e fornecedor, ou busque
+por número, item, fornecedor, pedido ou NF. O botão Exportar leva a lista para
+planilha ou PDF.
+
+**O lote (à direita).** O cabeçalho repete o item, o fornecedor, o pedido, a NF, a
+prioridade e o tempo de espera. Logo abaixo:
+- **Plano de amostragem** — quantas unidades inspecionar (n), o **Ac** e o
+  **Re**, a letra, o NQA, a severidade (normal, apertada, atenuada), o
+  procedimento com o skip-lot e como está a amostragem com este fornecedor
+  (aceitos seguidos, inspeção suspensa).
+- **Produção que espera o item** — as OFs abertas que precisam dele, com o
+  início e o que falta, e quanto falta além do estoque livre.
+- **Histórico do item com o fornecedor** — os últimos lotes decididos e o resumo
+  de 12 meses (lotes, aceitos, com rejeição); clique para abrir um lote antigo.
+- **Fotos da chegada** — as fotos tiradas na conferência do recebimento
+  (VAVR0200); clique para baixar.
 
 O lote já vem com as características do plano e o **plano de amostragem** (VINS0110)
 pela severidade corrente. Quando o *skip-lot* dispensa, o lote abre como
@@ -3186,10 +3553,13 @@ pela severidade corrente. Quando o *skip-lot* dispensa, o lote abre como
    **restrita**, **retrabalho**, **rejeitada** e **sucata**, cada parte com o
    destino; informe o **tratamento** e o motivo.
 
-**Laudos do fornecedor.** O bloco lista os laudos anexados no vínculo item ×
-fornecedor (VSUP0130): os do fornecedor do lote, ou os de todos os fornecedores do
-item quando o lote não tem fornecedor. Com o lote aberto, **Vincular** liga o laudo
-ao lote e **Desvincular** desfaz. O arquivo do laudo baixa pelo nome.
+**Laudos do fornecedor.** O bloco lista os laudos recebidos do fornecedor do lote
+para o item (os anexados na conferência do recebimento, os juntados na inspeção e os
+antigos do cadastro), ou os de todos os fornecedores do item quando o lote não tem
+fornecedor. Com o lote aberto, **Vincular** liga o laudo ao lote e **Desvincular**
+desfaz. **Juntar laudo** envia o laudo que veio com o material (PDF ou foto): ele
+fica ligado ao lote, pendente, e aparece na consulta da VSUP0130. O arquivo do
+laudo baixa pelo nome.
 
 **Regras da decisão.**
 - As partes têm de somar a quantidade do lote.
@@ -3201,6 +3571,15 @@ ao lote e **Desvincular** desfaz. O arquivo do laudo baixa pelo nome.
   sucata → baixada ou transferida), atualiza a severidade da amostragem e abre a
   **NC** quando há parte não aceita ou concessão.
 - Com a inspeção do item **suspensa**, só é possível rejeitar ou devolver.
+
+**Depois da rejeição.** Com parte rejeitada ou sucateada, o quadro *Depois da
+rejeição* leva a reprovação adiante sem sair da tela:
+- **Reclamar do fornecedor** abre a reclamação (VATC0320) com a divergência da
+  reprovação, origem *Inspeção*, exigindo devolução com crédito em 5 dias úteis.
+  Aberta, o quadro mostra o número e a situação da reclamação.
+- **Abrir CAPA com a não conformidade** abre a ação corretiva 8D (VINS0500) do
+  fornecedor e do item, já com a NC da decisão. Aberta, o quadro mostra a CAPA e
+  a situação.
 
 **Cancelar o lote.** Só sem estoque retido (ou depois do estorno da entrada).
 
@@ -3280,21 +3659,118 @@ O plano de uma etapa do roteiro de fabricação é cadastrado na própria etapa
 
 #### VAVF0300 — Avaliação de Fornecedores
 
-**Para que serve.** A ficha de avaliação de cada fornecedor: o **IQF** (Índice de
-Qualificação de Fornecedores) e a **homologação**.
+**Para que serve.** A avaliação de cada recebimento do fornecedor e o **IQF**
+(Índice de Qualificação de Fornecedores) que sai deles, com a classe A, B, C ou
+D, o **painel** com o ranking de todos os fornecedores, o **relatório em PDF**
+para enviar ao fornecedor e a **homologação** — o registro que a ISO 9001 (item
+8.4) pede para fornecedor externo.
 
-**Como usar.** Escolha o fornecedor na barra e o período avaliado.
-- **Aba IQF:** informe as notas **comercial** e de **atendimento** (0 a 100) e
-  **Calcular (prévia)** ou **Calcular e gravar**. Qualidade (peças aprovadas na
-  inspeção) e entrega (recebimentos no prazo) vêm do histórico do período. Pesos:
-  qualidade 40%, entrega 30%, comercial 20%, atendimento 10%. Abaixo, o histórico dos
-  IQF gravados.
-- **Aba Homologação:** as faixas (homologa a partir de, condicional a partir de),
-  a situação (vazio = decidida pelo IQF do período), a categoria, a validade e a
-  observação. A lista mostra as decisões anteriores. **Gerar os vínculos item ×
-  fornecedor** cria na VSUP0130 o vínculo de todos os itens já comprados dele.
+**De onde vêm os dados.** Nada é digitado para a avaliação: tudo sai do que já
+foi lançado — a entrada pelo pedido, a nota aprovada, a inspeção, a divergência
+do recebimento e o checklist. Cada aba abre com um quadro explicando para que serve.
+Quando um recebimento antigo não guardou a linha do pedido, a linha é deduzida
+pelo item e aparece marcada **(linha presumida)**.
 
-**Telas relacionadas.** VINS0300 (inspeção), VSUP0130, VSUP0500.
+**O que é avaliado.** Cada entrada de material do fornecedor, sem contar o
+mesmo material duas vezes:
+- o **recebimento pelo pedido** de compra (material que chega antes da nota):
+  avalia prazo, quantidade e a inspeção dele;
+- a **nota de entrada aprovada**: avalia sempre o preço e a documentação, e
+  prazo, quantidade e inspeção só do que ela mesma entregou — se o material já
+  tinha chegado pelo pedido, ou se é simples faturamento de entrega futura,
+  esses critérios aparecem como "—" na nota;
+- a **divergência registrada no recebimento** (VAVR0200) com **Afeta IQF** marcado e
+  não dispensada: zera o critério dela — falta, excesso ou item errado na
+  quantidade; avaria na qualidade; atraso no prazo; preço no preço; documento
+  na documentação.
+
+Cada um recebe uma nota de 0 a 100 nos critérios:
+- **Prazo:** a data de chegada comparada com a data prometida no pedido de
+  compra (a mais cedo das linhas entregues). Cada dia de atraso além da
+  tolerância tira pontos. Sem pedido, não é avaliado em prazo.
+- **Quantidade:** os itens entregues que não vieram acima do saldo do pedido
+  mais a tolerância da linha. Entrega parcial combinada não
+  perde ponto. Sem pedido, não é avaliada.
+- **Qualidade:** as peças aprovadas no lote de inspeção (VINS0300) — retrabalho,
+  rejeição e sucata contam contra — e os lotes reprovados na amostragem. Com
+  inspeção ainda aberta, ou sem inspeção, não é avaliada. Decisão marcada para
+  não afetar o IQF fica de fora.
+- **Preço:** quanto a nota cobrou acima do preço do pedido (mais a tolerância
+  da linha), em percentual do valor dos itens; cada 1% acima tira pontos
+  (padrão 5). Preço menor não conta. Nota sem pedido não é avaliada em preço.
+- **Documentação:** NF-e sem o XML perde 50; item que exige certificado ou laudo
+  e entrou no estoque pela nota sem o certificado no lote perde 50.
+- **Atendimento:** o **checklist do recebimento** — embalagem, identificação e
+  entrega no horário combinado; cada item conforme vale um terço. Sem checklist
+  respondido, não é avaliado.
+
+Critério não avaliado aparece como "—" e **não pesa**: o IQF é a média dos que
+foram avaliados, reponderada. Cada recebimento pesa pelo **valor** (o de maior
+valor pesa mais) e pela **idade** (perde 5% de peso por mês, padrão) — dá para
+desligar nos critérios. Com menos de **3 recebimentos** no período (padrão), o
+fornecedor fica **em avaliação**, sem classe.
+
+**Como usar.**
+- **Painel** (sem fornecedor na barra): todos os fornecedores com recebimento no
+  período, do maior IQF ao menor, com a nota de cada critério, as RNC, a
+  **tendência** (▲ melhorando, ▼ piorando: os últimos 3 meses contra o período)
+  e a classe. Filtre por classe nos botões do topo; a barra de status conta
+  quantos há em cada uma. Clique na linha para abrir a ficha do fornecedor.
+- Escolha o **fornecedor** na barra para a ficha: o quadro do topo mostra o IQF
+  da janela padrão (últimos 12 meses, configurável), a classe e a média de cada
+  critério; troque o **Período** e clique em **Avaliar** para outro intervalo.
+  **Relatório PDF** baixa a avaliação do período no papel timbrado da empresa,
+  com o resumo e cada recebimento — pronto para enviar ao fornecedor.
+- **Aba Recebimentos:** o IQF mês a mês (barras coloridas pela classe) e a
+  tabela dos recebimentos com o valor e a nota de cada critério. Passe o mouse
+  para ver o motivo (ex.: "3 dia(s) de atraso"); **clique na nota para
+  corrigi-la** — nota de 0 a 100 e **motivo obrigatório** (ex.: atraso combinado
+  com compras). A nota corrigida fica marcada com ✎ e **Voltar à calculada**
+  desfaz. **Clique no atendimento** para responder o checklist do recebimento
+  (desmarque o que não estava conforme e anote o motivo). **Clique no
+  documento** (NF, pedido ou divergência) para **abrir o recebimento**: as
+  datas, o pedido, a nota (com quem aprovou e se veio o XML), a nota e o motivo
+  de cada critério, **o que chegou** (item, quantidade, preço e o que o pedido
+  pedia), a inspeção (VINS0300), a divergência no recebimento (VAVR0200) e **quem
+  avaliou**: cada correção de nota, cada "voltar à calculada" e cada checklist,
+  com o usuário, a data e o motivo — essa trilha não pode ser alterada.
+- **Aba IQF gravado:** grava o IQF do período no histórico. A nota
+  **comercial** é do avaliador; a de **atendimento**, se informada, substitui a
+  média dos checklists; em branco, não entram no cálculo. No começo de cada mês o
+  sistema grava sozinho a foto do mês anterior de cada fornecedor (origem
+  "Automática"), sem trocar a que você gravou.
+- **Aba Homologação:** a situação, a categoria, a validade e a observação.
+  Com a situação em branco, ela sai do IQF do período da barra (A homologa, B e
+  C ficam condicionais, D reprova); as faixas em branco usam as dos critérios.
+  Período sem recebimento, ou fornecedor em avaliação, não calcula — informe a
+  situação. **Situação escolhida à mão exige justificativa.** **Gerar os vínculos
+  item × fornecedor** cria na VSUP0130 o vínculo de todos os itens já comprados
+  dele.
+- **Aba Critérios** (vale para todos os fornecedores da empresa; só o
+  administrador grava): os pesos de prazo, quantidade, qualidade, preço,
+  documentação, comercial e atendimento (a soma tem de dar 100); a tolerância de
+  atraso e os pontos por dia; os pontos por 1% acima do preço; a **penalidade
+  por RNC** (pontos tirados do IQF por RNC de origem fornecedor aberta na
+  VINS0500, exceto as canceladas); a janela padrão; o mínimo de recebimentos; a
+  ponderação por valor e o decaimento por mês; as faixas das classes e os
+  efeitos nas compras.
+
+**Classes.** **A — Aprovado** (padrão: IQF a partir de 85), **B — Aprovado com
+ressalva** (a partir de 70), **C — Restrito** (a partir de 50) e **D — Reprovado**
+(abaixo). A classe aparece também na VSUP0130, no cabeçalho da VSUP0500 e na capa
+do pedido de compra (VPDC0200).
+
+**Efeito nas compras** (cada um liga e desliga nos critérios):
+- **B:** o pedido é aprovado com um aviso para acompanhar a entrega.
+- **C:** a aprovação do pedido fica bloqueada até a autorização superior, como
+  acima da alçada.
+- **D:** com o bloqueio desligado (padrão), pede a autorização como a C. Com o
+  bloqueio ligado, o fornecedor não entra em pedido, cotação nem na geração por
+  requisição ou sugestão do MRP. Para liberar, registre uma **homologação à mão**
+  (homologado ou condicional, com justificativa e validade): o fornecedor volta
+  a ser comprado, sempre com a autorização superior.
+
+**Telas relacionadas.** VINS0300 (inspeção), VSUP0130, VSUP0500, VPDC0200.
 ---
 
 # Administrativo & Financeiro
@@ -3382,7 +3858,12 @@ líquido e parcela (n de N).
 
 **Aprovar e pagar.**
 1. O título nasce **aguardando aprovação**. Aprove (ou rejeite, com motivo) na
-   carteira.
+   carteira. **Regra opcional da empresa:** o administrador pode marcar, no
+   topo da carteira, "Exigir que outra pessoa aprove o título lançado à mão".
+   Ligada, quem digitou o título não o aprova (nem o administrador); a
+   aprovação fica com outra pessoa do financeiro. Rejeitar continua livre, e
+   títulos que vêm da nota de entrada, do pedido de compra ou do frete não
+   entram na regra. Vem desligada.
 2. Só depois de aprovado aparece o botão **Pagar**: conta bancária de onde sai,
    valor pago, desconto obtido, data e observação. Valor pago + desconto não pode
    passar do saldo do título (pagamento parcial é aceito).
@@ -3574,7 +4055,9 @@ baixá-lo para enviar ao banco. Só o administrador gera a remessa.
    e o **número da remessa** (cada arquivo enviado usa o número seguinte).
 3. Marque os **títulos**. O pagador de cada um vem do cadastro do cliente.
 4. **Gerar remessa** baixa o arquivo. Se faltar CNPJ ou endereço de um cliente, a tela
-   diz qual é, para corrigir antes.
+   diz qual é, para corrigir antes. Cliente com o CNPJ novo, com letras, ainda não
+   cabe no arquivo do banco: a tela avisa qual título é — tire-o da remessa e emita
+   o boleto pelo internet banking até o banco publicar o arquivo novo.
 
 **Atenção.** Gerar o arquivo não marca o título como enviado, e o retorno do banco é
 outra etapa. Antes do primeiro uso, valide o arquivo com o banco.
@@ -4287,6 +4770,17 @@ mínimo ou negativo, lote perto do vencimento e exceções do MRP.
   nome, e marque as pessoas de cada um. Um setor desativado continua nos
   registros antigos, mas não é oferecido de novo. Os setores dizem **quem
   responde** por cada grupo de itens (VITE0116 — Grupos e modificadores).
+
+**Alertas da chegada de material.**
+- **Falta de material para OF liberada** (produção e compras): o material de uma
+  OF liberada ou em andamento, com início dentro da antecedência (padrão 7 dias),
+  não está coberto pelo que já foi reservado para ela nem pelo estoque livre. O
+  alerta mostra quanto falta, quanto está em inspeção e o pedido de compra a
+  caminho com a previsão. Resolve sozinho quando a falta acaba.
+- **Laudo ausente no recebimento** (compras e qualidade): lote de inspeção do
+  recebimento aberto, de item que exige laudo, sem nenhum laudo pendente ou
+  aprovado ligado ao lote ou ao pedido. Resolve quando o laudo é juntado ou o
+  lote é decidido.
 
 ---
 
