@@ -1,3 +1,4 @@
+import { limparDocumento } from "@/utils/validation";
 import { useEffect, useState } from "react";
 import { type AccountingPlanDTO, listPlans } from "@/services/accountingService";
 import { type FiscalConfig, getFiscalConfig } from "@/services/fiscalConfigService";
@@ -43,7 +44,7 @@ export function SpedEcdPanel(): JSX.Element {
   }, []);
 
   const faltaNaEmpresa = cfg ? [
-    !digitos(cfg.cnpj_empresa) && "CNPJ", !cfg.razao_social && "razão social", !cfg.uf_empresa && "UF", !cfg.codigo_municipio && "código do município",
+    !limparDocumento(cfg.cnpj_empresa) && "CNPJ", !cfg.razao_social && "razão social", !cfg.uf_empresa && "UF", !cfg.codigo_municipio && "código do município",
     !digitos(cfg.cep) && "CEP", !cfg.logradouro && "logradouro",
   ].filter(Boolean) as string[] : [];
 
@@ -58,7 +59,7 @@ export function SpedEcdPanel(): JSX.Element {
       const data = await gerarEcd({
         plan_id: Number(plano), from: de, to: ate,
         empresa: {
-          CNPJ: digitos(cfg.cnpj_empresa), CPF: "", Nome: cfg.razao_social, UF: cfg.uf_empresa, Email: email.trim(), IE: digitos(cfg.ie_empresa),
+          CNPJ: limparDocumento(cfg.cnpj_empresa), CPF: "", Nome: cfg.razao_social, UF: cfg.uf_empresa, Email: email.trim(), IE: digitos(cfg.ie_empresa),
           CodigoMunicipio: digitos(cfg.codigo_municipio), CEP: digitos(cfg.cep), Endereco: cfg.logradouro ?? "", Numero: cfg.numero ?? "", Complemento: cfg.complemento ?? "",
           Bairro: cfg.bairro ?? "", Fone: digitos(cfg.telefone), NIRE: digitos(nire), IndSitAtiv: "0", IndNireCert: "0", IndGrandePorte: "0", IndEscCons: "N", TipoECD: "0",
           HashECDSub: "", NumOrd: numeroLivro, NomeAudi: "", IndSitEsp: "0",
@@ -95,7 +96,7 @@ export function SpedEcdPanel(): JSX.Element {
             <div className="erp-fieldset"><div className="erp-fieldset-head">Empresa e livro</div><div className="erp-fieldset-body">
               {cfg && <div className="erp-field erp-c12"><dl className="erp-dados">
                 <dt>Razão social</dt><dd>{cfg.razao_social || "Não informada"}</dd>
-                <dt>CNPJ</dt><dd>{documentoComMascara(digitos(cfg.cnpj_empresa))}</dd>
+                <dt>CNPJ</dt><dd>{documentoComMascara(limparDocumento(cfg.cnpj_empresa))}</dd>
                 <dt>Município</dt><dd>{[cfg.municipio, cfg.uf_empresa].filter(Boolean).join("/") || "Não informado"}</dd>
               </dl></div>}
               <div className="erp-field erp-c3"><label className="erp-label erp-req" htmlFor="ecd-nire">NIRE</label><input id="ecd-nire" className="erp-input" inputMode="numeric" value={nire} onChange={(e) => setNire(e.target.value)} /></div>

@@ -43,6 +43,8 @@ check('o painel da cadeia mostra a demanda independente', /independent_demands\.
 check('trocar de OF não mostra a cadeia/materiais/faltas da OF anterior (carrega tudo e troca de uma vez)', !/set\w+\(await parte\(/.test(tela) && /setCadeia\(cadeiaDaOF\)/.test(tela));
 check('a observação da OF não mostra a marca técnica do MRP (parent_item=)', /parent_item=\\d\+/.test(abas) && /notasLegiveis\(of\.notes\)/.test(abas));
 check('parâmetro 52 tem só as opções que o servidor aceita', /52: \[/.test(params) && ['NAO', 'AVISAR', 'BLOQUEAR'].every((v) => params.includes(`valor: "${v}"`)));
+check('a disponibilidade lê o que está a caminho e na inspeção', ['incoming_purchase', 'next_arrival', 'next_arrival_order', 'in_inspection'].every((c) => lidos(servico, 'parseAvailability').includes(c)));
+check('a aba Materiais mostra a compra a caminho e a inspeção na falta', /socorroDaFalta\(l, of\.start_date\)/.test(materiaisTab) && /a caminho/.test(materiaisJuncao) && /na inspeção/.test(materiaisJuncao) && /depois do início/.test(materiaisJuncao) && /previsão vencida/.test(materiaisJuncao) && /pelo pedido/.test(materiaisJuncao));
 
 const BACKEND = process.env.VENTURE_BACKEND_ROOT ?? '/home/felipepanosso/GolandProjects/panossoerp-ajustes';
 if (!fs.existsSync(path.join(BACKEND, 'go.mod'))) {

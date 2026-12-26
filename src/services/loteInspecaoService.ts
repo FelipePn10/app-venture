@@ -164,6 +164,11 @@ export async function vincularLaudo(id: number, qualityReportId: number): Promis
   const { data } = await httpClient.post(`${BASE}/${id}/laudos`, { quality_report_id: qualityReportId });
   return data as LoteInspecao;
 }
+/** Grava o laudo que veio com o material (arquivo já enviado) e liga ao lote. */
+export async function novoLaudoDoLote(id: number, arquivoId: string, notes?: string): Promise<LoteInspecao> {
+  const { data } = await httpClient.post(`${BASE}/${id}/laudos`, { arquivo_id: arquivoId, notes });
+  return data as LoteInspecao;
+}
 export async function desvincularLaudo(id: number, qualityReportId: number): Promise<void> {
   await httpClient.delete(`${BASE}/${id}/laudos/${qualityReportId}`);
 }
@@ -192,3 +197,45 @@ export async function almoxarifadosParaDecisao(): Promise<AlmoxDestino[]> {
   }
   return out.sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
 }
+
+// ─── Fila e contexto da VINS0300 ──────────────────────────────────────────────
+
+/** PRODUCAO_PARADA: OF que já devia ter começado e falta o material; PRODUCAO_PRECISA: OF futura precisa dele. */
+export type PrioridadeDoLote = 'PRODUCAO_PARADA' | 'PRODUCAO_PRECISA' | 'NORMAL';
+export interface LoteNaFila {
+  id: number; numero: number; origem: OrigemLote; status: string; item_code: number; item_nome: string; unidade: string; quantidade: number;
+  lote?: string; supplier_code?: number; fornecedor_nome?: string; purchase_order_number?: number; nota_fiscal?: string; production_order_number?: number;
+  aberto_em: string; horas_esperando: number; decisao?: string; pulado: boolean; amostra_n?: number; amostra_ac?: number; severidade?: string;
+  ofs_esperando: number; falta: number; primeira_of?: string; prioridade: PrioridadeDoLote;
+}
+export interface ContextoDoLote {
+  procedimento?: { codigo: string; descricao: string; tipo: string; nivel: string; nqa: string; permite_atenuada: boolean; skip_apos?: number; skip_frequencia?: number; amostra_fixa?: number };
+  estado?: { severidade: string; pontuacao: number; suspensa: boolean; aceitos_seguidos: number; lotes_desde_inspecao: number };
+  historico: { id: number; numero: number; em: string; quantidade: number; decisao: string; rejeitada: number; pulado: boolean }[];
+  resumo: { lotes: number; aceitos: number; rejeitados: number };
+  ofs: { id: number; numero: number; inicio?: string; pendente: number }[];
+  fotos: { arquivo_id: string; nome: string; tipo_conteudo: string; legenda?: string; em: string }[];
+  divergencia?: { id: number; situacao: string; reclamacao_id?: number; reclamacao_numero?: number; reclamacao_situacao?: string };
+  ncs: number[];
+  capas: { id: number; numero: number; titulo: string; status: string }[];
+}
+const n = (v: unknown) => (v == null ? 0 : Number(v));
+export async function filaDaInspecao(f: FiltroLotes = {}): Promise<LoteNaFila[]> {
+  const params: Record<string, string> = {};
+  if (f.status) params.status = f.status;
+  if (f.origem) params.origem = f.origem;
+  if (f.item) params.item = String(f.item);
+  if (f.fornecedor) params.fornecedor = String(f.fornecedor);
+  const { data } = await httpClient.get(`${BASE}/fila`, { params });
+  return ((data ?? []) as LoteNaFila[]).map((l) => ({ ...l, quantidade: n(l.quantidade), falta: n(l.falta) }));
+}
+export async function contextoDoLote(id: number): Promise<ContextoDoLote> {
+  const { data } = await httpClient.get(`${BASE}/${id}/contexto`);
+  const c = data as ContextoDoLote;
+  return {
+    ...c,
+    historico: (c.historico ?? []).map((h) => ({ ...h, quantidade: n(h.quantidade), rejeitada: n(h.rejeitada) })),
+    ofs: (c.ofs ?? []).map((o) => ({ ...o, pendente: n(o.pendente) })), fotos: c.fotos ?? [], ncs: c.ncs ?? [], capas: c.capas ?? [],
+  };
+}
+export const urlFotoDoLote = (id: number, arquivoId: string) => `${BASE}/${id}/fotos/${arquivoId}/download`;

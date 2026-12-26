@@ -1,3 +1,4 @@
+import { limparDocumento } from "@/utils/validation";
 import { rotuloDaNota } from "@/services/nfeService";
 import { SelectUnidade } from "@/components/ui/SelectUnidade";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -299,7 +300,7 @@ export function Vben0100Page(): JSX.Element {
 
   /** Colada a chave, número e série não são digitados de novo. */
   const mudarChaveDaRemessa = (texto: string) => {
-    const chave = texto.replace(/\D/g, "").slice(0, 44);
+    const chave = limparDocumento(texto).slice(0, 44);
     const lida = numeroESerieDaChave(chave);
     setReceber((r) => r && ({ ...r, capa: { ...r.capa, nfe_key: chave, ...(lida ? { nfe_number: lida.numero, nfe_series: lida.serie } : {}) } }));
   };
@@ -910,7 +911,7 @@ export function Vben0100Page(): JSX.Element {
                 <div className="erp-field erp-c2"><label className="erp-label" htmlFor="ben-valor">Valor total da nota</label>
                   <input id="ben-valor" className="erp-input num" inputMode="decimal" value={receber.capa.total_value} onChange={(e) => setReceber((r) => r && ({ ...r, capa: { ...r.capa, total_value: e.target.value } }))} /></div>
                 <div className="erp-field erp-c4"><label className="erp-label" htmlFor="ben-chave">Chave de acesso (44 dígitos)</label>
-                  <input id="ben-chave" className="erp-input" inputMode="numeric" value={receber.capa.nfe_key} onChange={(e) => mudarChaveDaRemessa(e.target.value)} />
+                  <input id="ben-chave" className="erp-input" value={receber.capa.nfe_key} onChange={(e) => mudarChaveDaRemessa(e.target.value)} />
                   <span className="erp-hint">Colada a chave, número e série se preenchem sozinhos.</span></div>
                 <div className="erp-field erp-c12"><label className="erp-label" htmlFor="ben-obs">Observação</label>
                   <input id="ben-obs" className="erp-input" value={receber.capa.notes} onChange={(e) => setReceber((r) => r && ({ ...r, capa: { ...r.capa, notes: e.target.value } }))} /></div>

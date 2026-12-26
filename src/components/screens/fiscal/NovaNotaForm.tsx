@@ -14,7 +14,7 @@ import { UFS, UF_NAMES } from "@/services/taxTableService";
 import { LookupField } from "@/components/ui/LookupField";
 import { documentoComMascara } from "@/utils/documentoFiscal";
 import { hojeLocal } from "@/utils/dataLocal";
-import { validateCNPJOrCPF } from "@/utils/validation";
+import { validateCNPJOrCPF, limparDocumento } from "@/utils/validation";
 
 const money = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -191,7 +191,7 @@ export function NovaNotaForm({ onCriada, onCancelar }: Props): JSX.Element {
     else setAvulso({ documento: "", nome: "", ie: "" });
   }
 
-  const tipoPessoaAvulso: TipoPessoa = digitos(avulso.documento).length === 11 ? "F" : "J";
+  const tipoPessoaAvulso: TipoPessoa = limparDocumento(avulso.documento).length === 11 ? "F" : "J";
 
   // Sem cadastro, a UF e a IE digitadas decidem o CFOP.
   useEffect(() => {
@@ -205,7 +205,7 @@ export function NovaNotaForm({ onCriada, onCancelar }: Props): JSX.Element {
 
   /** Busca pelo CNPJ: se já é cliente, oferece o cadastro em vez de duplicar. */
   async function buscarCnpj() {
-    const doc = digitos(avulso.documento);
+    const doc = limparDocumento(avulso.documento);
     if (doc.length !== 14 || !validateCNPJOrCPF(doc)) { setAvisoCnpj("Digite um CNPJ válido para buscar."); return; }
     setBuscandoCnpj(true); setAvisoCnpj("");
     try {
@@ -224,8 +224,8 @@ export function NovaNotaForm({ onCriada, onCancelar }: Props): JSX.Element {
   const [clientes, setClientes] = useState<Awaited<ReturnType<typeof loadCustomers>>>([]);
   useEffect(() => { if (modo === "avulso") loadCustomers().then(setClientes).catch(() => undefined); }, [modo]);
   const clienteDoDocumento = useMemo(() => {
-    const doc = digitos(avulso.documento);
-    return doc.length >= 11 ? clientes.find((c) => digitos(c.sub ?? "") === doc && !c.inactive) : undefined;
+    const doc = limparDocumento(avulso.documento);
+    return doc.length >= 11 ? clientes.find((c) => limparDocumento(c.sub ?? "") === doc && !c.inactive) : undefined;
   }, [clientes, avulso.documento]);
 
   async function buscarPreco(uid: number, itemCode: string, quantidade: number, unidade: string, customerCode: number | undefined) {
@@ -282,9 +282,9 @@ export function NovaNotaForm({ onCriada, onCancelar }: Props): JSX.Element {
     if (modo === "cadastro") {
       if (!clienteCode || !cliente) return "Escolha o cliente da nota.";
       if (cliente.bloqueado) return "Este cliente está bloqueado no cadastro.";
-      if (!validateCNPJOrCPF(digitos(cliente.documento))) return "O CNPJ ou CPF no cadastro deste cliente não é válido: corrija o cadastro do cliente antes de emitir.";
+      if (!validateCNPJOrCPF(limparDocumento(cliente.documento))) return "O CNPJ ou CPF no cadastro deste cliente não é válido: corrija o cadastro do cliente antes de emitir.";
     } else {
-      const doc = digitos(avulso.documento);
+      const doc = limparDocumento(avulso.documento);
       if (!doc) return "Informe o CNPJ ou CPF do destinatário.";
       if (!validateCNPJOrCPF(doc)) return "O CNPJ ou CPF do destinatário não é válido: confira os dígitos.";
       if (!avulso.nome.trim()) return "Informe o nome ou a razão social do destinatário.";
@@ -325,7 +325,7 @@ export function NovaNotaForm({ onCriada, onCancelar }: Props): JSX.Element {
     const textoOuNada = (s: string) => s.trim() || undefined;
     const dto: CreateExitDTO = {
       data_emissao: capa.emissao, data_saida: capa.saida || capa.emissao,
-      cnpj_destinatario: modo === "cadastro" ? cliente!.documento : digitos(avulso.documento),
+      cnpj_destinatario: modo === "cadastro" ? cliente!.documento : limparDocumento(avulso.documento),
       razao_social_destinatario: modo === "cadastro" ? cliente!.nome : avulso.nome.trim(),
       ie_destinatario: modo === "cadastro" ? cliente!.ie : avulso.ie.trim(),
       tipo_pessoa: modo === "cadastro" ? cliente!.tipo_pessoa : tipoPessoaAvulso,
@@ -434,10 +434,10 @@ export function NovaNotaForm({ onCriada, onCancelar }: Props): JSX.Element {
             <>
               <div className="erp-field erp-c3"><label className="erp-label erp-req" htmlFor="nf-doc">CNPJ ou CPF</label>
                 <div style={{ display: "flex", gap: 6 }}>
-                  <input id="nf-doc" className="erp-input" value={avulso.documento} inputMode="numeric" onChange={(e) => { setAvulso((a) => ({ ...a, documento: e.target.value })); setAvisoCnpj(""); setErro(""); }} />
-                  <button type="button" className="erp-btn erp-btn-sm" onClick={() => void buscarCnpj()} disabled={buscandoCnpj || digitos(avulso.documento).length !== 14}>{buscandoCnpj ? "Buscando…" : "Buscar"}</button>
+                  <input id="nf-doc" className="erp-input" value={avulso.documento} onChange={(e) => { setAvulso((a) => ({ ...a, documento: e.target.value })); setAvisoCnpj(""); setErro(""); }} />
+                  <button type="button" className="erp-btn erp-btn-sm" onClick={() => void buscarCnpj()} disabled={buscandoCnpj || limparDocumento(avulso.documento).length !== 14}>{buscandoCnpj ? "Buscando…" : "Buscar"}</button>
                 </div>
-                {avulso.documento.trim() && !validateCNPJOrCPF(digitos(avulso.documento)) && <span className="erp-nota-aviso">Documento inválido: confira os dígitos.</span>}
+                {avulso.documento.trim() && !validateCNPJOrCPF(limparDocumento(avulso.documento)) && <span className="erp-nota-aviso">Documento inválido: confira os dígitos.</span>}
                 {avisoCnpj && <span className="erp-nota-aviso">{avisoCnpj}</span>}
               </div>
               <div className="erp-field erp-c6"><label className="erp-label erp-req" htmlFor="nf-nome">Nome ou razão social</label>

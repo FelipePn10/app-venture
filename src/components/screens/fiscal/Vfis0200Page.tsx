@@ -1,4 +1,5 @@
 import { cobrancaIniciada } from "@/utils/reforma2027";
+import { limparDocumento } from "@/utils/validation";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { rotuloDaNota,
   type FiscalExit, type PreviaNFe, type ExitStatus,
@@ -299,11 +300,12 @@ export function Vfis0200Page(): JSX.Element {
   const notasFiltradas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     const digitos = termo.replace(/\D/g, "");
+    const doc = /\d/.test(termo) ? limparDocumento(termo) : "";
     return list.filter((n) => {
       if (filtroSituacao && situacaoDaNota(n.status) !== filtroSituacao) return false;
       if (!termo) return true;
       return n.razao_social_destinatario.toLowerCase().includes(termo)
-        || (digitos !== "" && (String(n.numero_nf).includes(digitos) || n.cnpj_destinatario.replace(/\D/g, "").includes(digitos)));
+        || (digitos !== "" && (String(n.numero_nf).includes(digitos) || limparDocumento(n.cnpj_destinatario).includes(doc)));
     });
   }, [list, busca, filtroSituacao]);
 

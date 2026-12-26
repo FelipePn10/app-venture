@@ -7,6 +7,8 @@ import {
 import { errMessage } from "@/services/fiscalShared";
 import { ExportButton } from "@/components/ui/ExportButton";
 import { dataPuraBR, diasAte, hojeLocal } from "@/utils/dataLocal";
+import { LookupField } from "@/components/ui/LookupField";
+import { loadSuppliers } from "@/services/lookups";
 
 type FeedbackState = { type: "success" | "error" | "info"; message: string } | null;
 const dataBR = dataPuraBR;
@@ -32,7 +34,7 @@ export function Vins0600Page(): JSX.Element {
   const [lista, setLista] = useState<Instrumento[]>([]);
   const [form, setForm] = useState<typeof VAZIO & { resolucaoTxt: string; emaTxt: string }>({ ...VAZIO, resolucaoTxt: "", emaTxt: "" });
   const [aberto, setAberto] = useState<(Instrumento & { calibracoes: Calibracao[] }) | null>(null);
-  const [cal, setCal] = useState({ data: hojeISO(), executor: "INTERNO", laboratorio: "", certificado: "", erro: "", incerteza: "", resultado: "", ajustado: false, obs: "" });
+  const [cal, setCal] = useState({ data: hojeISO(), executor: "INTERNO", laboratorio: "", fornecedor: undefined as number | undefined, certificado: "", erro: "", incerteza: "", resultado: "", ajustado: false, obs: "" });
   const [impacto, setImpacto] = useState<{ desde?: string; lotes: Impacto[]; consulta?: boolean } | null>(null);
   const [desdeImpacto, setDesdeImpacto] = useState("");
   const [motivoBaixa, setMotivoBaixa] = useState("");
@@ -77,7 +79,8 @@ export function Vins0600Page(): JSX.Element {
   async function calibrar() {
     if (!aberto) return;
     const dto: CalibracaoDTO = {
-      data: cal.data, executor: cal.executor, laboratorio: cal.laboratorio || undefined, certificado: cal.certificado || undefined,
+      data: cal.data, executor: cal.executor, laboratorio: cal.laboratorio || undefined,
+      supplier_code: cal.executor === "EXTERNO" ? cal.fornecedor : undefined, certificado: cal.certificado || undefined,
       erro_encontrado: num(cal.erro), incerteza: num(cal.incerteza), resultado: cal.resultado || undefined, ajustado: cal.ajustado, observacoes: cal.obs || undefined,
     };
     setBusy(true); setFeedback(null);
@@ -168,8 +171,11 @@ export function Vins0600Page(): JSX.Element {
               <div className="erp-fieldset"><div className="erp-fieldset-head">Registrar calibração</div><div className="erp-fieldset-body">
                 <div className="erp-field erp-c2"><label className="erp-label">Data</label><input className="erp-input" type="date" value={cal.data} onChange={(e) => setCal((c) => ({ ...c, data: e.target.value }))} /></div>
                 <div className="erp-field erp-c2"><label className="erp-label">Executor</label>
-                  <select className="erp-input" value={cal.executor} onChange={(e) => setCal((c) => ({ ...c, executor: e.target.value }))}><option value="INTERNO">Interno</option><option value="EXTERNO">Laboratório externo</option></select></div>
-                <div className="erp-field erp-c3"><label className="erp-label">Laboratório</label><input className="erp-input" value={cal.laboratorio} onChange={(e) => setCal((c) => ({ ...c, laboratorio: e.target.value }))} /></div>
+                  <select className="erp-input" value={cal.executor} onChange={(e) => setCal((c) => ({ ...c, executor: e.target.value, fornecedor: e.target.value === "EXTERNO" ? c.fornecedor : undefined }))}><option value="INTERNO">Interno</option><option value="EXTERNO">Laboratório externo</option></select></div>
+                {cal.executor === "EXTERNO" && <div className="erp-field erp-c4"><label className="erp-label">Laboratório (fornecedor)</label>
+                  <LookupField value={cal.fornecedor} loader={loadSuppliers} entityLabel="fornecedor" placeholder="Fornecedor do laboratório" clearable onChange={(v) => setCal((c) => ({ ...c, fornecedor: v ? Number(v) : undefined }))} />
+                  <span className="erp-field-hint">Liga a calibração ao cadastro do laboratório (VSUP0500); sem nome escrito, vale o do fornecedor.</span></div>}
+                <div className="erp-field erp-c3"><label className="erp-label">Laboratório (nome no certificado)</label><input className="erp-input" value={cal.laboratorio} onChange={(e) => setCal((c) => ({ ...c, laboratorio: e.target.value }))} /></div>
                 <div className="erp-field erp-c2"><label className="erp-label">Certificado</label><input className="erp-input" value={cal.certificado} onChange={(e) => setCal((c) => ({ ...c, certificado: e.target.value }))} /></div>
                 <div className="erp-field erp-c1"><label className="erp-label">Erro</label><input className="erp-input" inputMode="decimal" value={cal.erro} onChange={(e) => setCal((c) => ({ ...c, erro: e.target.value }))} /></div>
                 <div className="erp-field erp-c2"><label className="erp-label">Incerteza (U)</label><input className="erp-input" inputMode="decimal" value={cal.incerteza} onChange={(e) => setCal((c) => ({ ...c, incerteza: e.target.value }))} /></div>
@@ -211,7 +217,7 @@ export function Vins0600Page(): JSX.Element {
                   <tbody>
                     {aberto.calibracoes.length === 0 && <tr><td colSpan={8} className="erp-grid-empty">Nenhuma calibração.</td></tr>}
                     {aberto.calibracoes.map((c) => (
-                      <tr key={c.id}><td>{dataBR(c.data)}</td><td>{c.executor === "EXTERNO" ? c.laboratorio ?? "externo" : "interno"}</td><td>{c.certificado ?? "—"}</td>
+                      <tr key={c.id}><td>{dataBR(c.data)}</td><td>{c.executor === "EXTERNO" ? (c.laboratorio ?? c.supplier_name ?? "externo") + (c.supplier_code ? ` (forn. ${c.supplier_code})` : "") : "interno"}</td><td>{c.certificado ?? "—"}</td>
                         <td className="num">{c.erro_encontrado ?? "—"}</td><td className="num">{c.incerteza ?? "—"}</td><td className="num">{c.ema ?? "—"}</td>
                         <td><span className={`erp-badge ${c.resultado === "APROVADO" ? "erp-badge-green" : "erp-badge-red"}`}>{c.resultado.toLowerCase()}</span>{c.ajustado ? " (ajustado)" : ""}</td>
                         <td>{dataBR(c.proxima)}</td></tr>

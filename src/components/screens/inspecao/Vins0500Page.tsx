@@ -10,7 +10,7 @@ import { errMessage } from "@/services/fiscalShared";
 import { ExportButton } from "@/components/ui/ExportButton";
 import { useAcessoStore } from "@/store/acessoStore";
 import { useAuthStore } from "@/store/authStore";
-import { loadCustomers } from "@/services/lookups";
+import { loadCustomers, loadSuppliers } from "@/services/lookups";
 import { LookupField } from "@/components/ui/LookupField";
 import { dataPuraBR, hojeLocal } from "@/utils/dataLocal";
 
@@ -189,7 +189,7 @@ export function Vins0500Page(): JSX.Element {
                 <div className="erp-field erp-c2"><label className="erp-label">Prazo</label>
                   <input className="erp-input" type="date" value={nova.prazo} onChange={(e) => setNova((n) => ({ ...n, prazo: e.target.value }))} /></div>
                 {nova.origem === "FORNECEDOR" && <div className="erp-field erp-c2"><label className="erp-label erp-req">Fornecedor</label>
-                  <input className="erp-input" inputMode="numeric" value={nova.fornecedor} onChange={(e) => setNova((n) => ({ ...n, fornecedor: e.target.value }))} /></div>}
+                  <LookupField value={Number(nova.fornecedor) || undefined} onChange={(v) => setNova((n) => ({ ...n, fornecedor: v ? String(v) : "" }))} loader={loadSuppliers} entityLabel="fornecedor" placeholder="Escolher fornecedor" clearable /></div>}
                 {nova.origem === "RECLAMACAO_CLIENTE" && <div className="erp-field erp-c2"><label className="erp-label erp-req">Cliente</label>
                   <LookupField value={Number(nova.cliente) || undefined} onChange={(v) => setNova((n) => ({ ...n, cliente: v ? String(v) : "" }))} loader={loadCustomers} entityLabel="cliente" placeholder="Escolher cliente" clearable /></div>}
                 {nova.origem === "NC" && <div className="erp-field erp-c12"><small>NCs marcadas na aba "Não conformidades": {marcadas.length ? marcadas.join(", ") : "nenhuma — marque ao menos uma"}.</small></div>}

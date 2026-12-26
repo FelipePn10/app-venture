@@ -1,3 +1,5 @@
+import { documentoComMascara } from "@/utils/documentoFiscal";
+import { limparDocumento } from "@/utils/validation";
 import { useCallback, useEffect, useState } from "react";
 import {
   type EntradaDocumento, type NFeRecebida, type TipoManifestacao, type StatusRecebidas,
@@ -11,7 +13,7 @@ type FeedbackState = { type: "success" | "error" | "info"; message: string } | n
 const money = (n?: number) => (n ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dataBR = (iso?: string) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
 const dataHora = (iso?: string) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "nunca");
-const cnpjFmt = (d: string) => (d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d);
+const cnpjFmt = (d: string) => documentoComMascara(d);
 
 interface Props {
   onAbrirEntrada: (id: number) => void;
@@ -78,7 +80,7 @@ export function NotasRecebidasPanel({ onAbrirEntrada, onImportada, onFeedback, o
       onFeedback({ type: "error", message: "Informe a justificativa (pelo menos 15 caracteres, exigência da SEFAZ)." });
       return;
     }
-    const chave = manifestando.chave.replace(/\D/g, "");
+    const chave = limparDocumento(manifestando.chave);
     if (manifestando.porChave && chave.length !== 44) { onFeedback({ type: "error", message: "A chave de acesso tem 44 dígitos (está no DANFE, abaixo do código de barras)." }); return; }
     setBusy(true); onFeedback(null);
     try {
@@ -154,7 +156,7 @@ export function NotasRecebidasPanel({ onAbrirEntrada, onImportada, onFeedback, o
           <div className="erp-field erp-c12">
             <div className="erp-feedback info" style={{ display: "grid", gap: 6 }}>
               {manifestando.porChave
-                ? <input className="erp-input" style={{ maxWidth: 520 }} inputMode="numeric" placeholder="Chave de acesso da NF-e recebida (44 dígitos)" value={manifestando.chave} onChange={(e) => setManifestando({ ...manifestando, chave: e.target.value })} />
+                ? <input className="erp-input" style={{ maxWidth: 520 }} placeholder="Chave de acesso da NF-e recebida (44 posições)" value={manifestando.chave} onChange={(e) => setManifestando({ ...manifestando, chave: e.target.value })} />
                 : <div><strong>Manifestar</strong> a nota {manifestando.chave}</div>}
               <select className="erp-input" style={{ maxWidth: 320 }} value={manifestando.tipo}
                 onChange={(e) => setManifestando({ ...manifestando, tipo: e.target.value as TipoManifestacao })}>

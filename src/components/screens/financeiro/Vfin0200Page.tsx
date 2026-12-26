@@ -20,6 +20,8 @@ import {
 import { CarteiraFiltros } from "./CarteiraFiltros";
 import { ContasPagarPorPlanoView } from "./ContasPagarPorPlano";
 import { hojeLocal } from "@/utils/dataLocal";
+import { useAuthStore } from "@/store/authStore";
+import { getAprovadorDiferenteDoLancador, setAprovadorDiferenteDoLancador } from "@/services/procurementService";
 import { GraficoBarras, type Barra } from "@/components/ui/GraficoBarras";
 import { PlanoParcelasEditor } from "@/components/ui/PlanoParcelasEditor";
 import { type BlocoPlano, calcularPlano, dataMaisDias, planoEntradaMaisParcelas } from "@/utils/planoParcelas";
@@ -112,6 +114,17 @@ export function Vfin0200Page(): JSX.Element {
   const [baixa, setBaixa] = useState<{ alvo: ContaPagar; dto: BaixaPagamentoDTO } | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [busy, setBusy] = useState(false);
+  const isAdmin = useAuthStore((s) => s.user?.role?.toUpperCase() === "ADMIN");
+  // Regra da empresa: quem lança o título à mão não o aprova (desligada por padrão).
+  const [outroAprova, setOutroAprova] = useState<boolean | null>(null);
+  useEffect(() => { void getAprovadorDiferenteDoLancador().then(setOutroAprova).catch(() => setOutroAprova(null)); }, []);
+  async function mudarRegraDoLancador(v: boolean) {
+    setBusy(true);
+    try {
+      await setAprovadorDiferenteDoLancador(v); setOutroAprova(v);
+      setFeedback({ type: "success", message: v ? "Agora quem lança o título à mão não o aprova: a aprovação fica com outra pessoa do financeiro." : "Quem lança o título pode aprová-lo, se tiver a permissão de aprovar." });
+    } catch (e) { setFeedback({ type: "error", message: errMessage(e) }); } finally { setBusy(false); }
+  }
 
   const reload = useCallback(async (f?: ListFilters) => {
     setBusy(true);
@@ -364,6 +377,12 @@ export function Vfin0200Page(): JSX.Element {
 
           <div className="erp-detail-body">
             {feedback && <div className={`erp-feedback ${feedback.type}`}>{feedback.message}</div>}
+            {mode === "list" && outroAprova !== null && (outroAprova || isAdmin) && (
+              <div className="erp-feedback info" style={{ marginBottom: 8 }}>
+                Regra desta empresa: {outroAprova ? <strong>quem lança o título à mão não o aprova.</strong> : "quem lança o título pode aprová-lo."}
+                {isAdmin && <label className="erp-check" style={{ marginLeft: 12, display: "inline-flex" }}><input type="checkbox" checked={outroAprova} disabled={busy} onChange={(e) => void mudarRegraDoLancador(e.target.checked)} />Exigir que outra pessoa aprove o título lançado à mão</label>}
+              </div>
+            )}
 
             {mode === "plano" && (
               <>

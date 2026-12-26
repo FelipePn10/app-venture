@@ -88,7 +88,8 @@ for (const code of ['VPRO0100', 'VSUP0510', 'VCON0100']) {
   check(`${code} saiu do catálogo`, !catalogo.includes(`code: "${code}"`));
   check(`${code} não abre mais (sem tela de "mudou de lugar")`, !new RegExp(`\\b${code}\\b`).test(host));
 }
-check('VSUP0500 absorveu os cadastros de apoio', /Cadastros de apoio/.test(read('src/components/screens/suprimento/Vsup0500Page.tsx')));
+check('VSUP0500 absorveu os cadastros de apoio', /<ConfiguracoesFornecedor /.test(read('src/components/screens/suprimento/Vsup0500Page.tsx'))
+  && /Cadastros de apoio/.test(read('src/components/screens/suprimento/fornecedor/ConfiguracoesFornecedor.tsx')));
 
 // ── Estrutura de produto: campos que o banco já tinha e a tela não expunha ──
 const estruturaSrv = read('src/services/ItemStructureService.ts');

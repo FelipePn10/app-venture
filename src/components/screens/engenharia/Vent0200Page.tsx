@@ -1,3 +1,4 @@
+import { limparDocumento } from "@/utils/validation";
 import { PosVendaDoItemPanel } from "./PosVendaDoItemPanel";
 import { PainelDeDocumentos } from "@/components/arquivos/PainelDeDocumentos";
 import { useState, useCallback, useEffect, useMemo, type ReactNode } from "react";
@@ -817,7 +818,7 @@ export function Vent0200Page(): JSX.Element {
     if (form.overTolerance.trim() && Number(form.overTolerance) < 0) e.overTolerance = "Não pode ser negativa.";
     if (form.secondaryUom && !(decimalBR(form.secondaryFactor) > 0)) e.secondaryFactor = "Informe o fator da segunda unidade.";
     if (form.exTipi && !/^\d{2,3}$/.test(form.exTipi)) e.exTipi = "O EX TIPI tem 2 ou 3 dígitos.";
-    if (form.manufacturerCnpj && form.manufacturerCnpj.length !== 14) e.manufacturerCnpj = "O CNPJ tem 14 dígitos.";
+    if (form.manufacturerCnpj && !/^[0-9A-Z]{12}\d{2}$/.test(form.manufacturerCnpj)) e.manufacturerCnpj = "O CNPJ tem 14 posições (desde 07/2026 pode ter letras; os 2 últimos são dígitos).";
     if (form.fciNumber.trim() && form.fciNumber.trim().length !== 36) e.fciNumber = "A FCI tem 36 caracteres.";
     if (form.hazardous && !form.storageConditions.trim()) e.storageConditions = "Produto perigoso exige as condições de armazenagem.";
     if (form.cyclicalCount && !(Number(form.cyclicalCountDays) > 0)) e.cyclicalCountDays = "Informe de quantos em quantos dias contar.";
@@ -1763,7 +1764,7 @@ export function Vent0200Page(): JSX.Element {
             <Campo c={3} rotulo="Fator tributável" erro={erroDe("taxUnitFactor")} dica="Quantas unidades tributáveis há em uma comercial."><input className="erp-input" inputMode="decimal" value={form.taxUnitFactor} onChange={(e) => setField("taxUnitFactor", e.target.value)} /></Campo>
             <Campo c={2} rotulo="EX TIPI" erro={erroDe("exTipi")}><input className="erp-input" inputMode="numeric" maxLength={3} value={form.exTipi} onChange={(e) => setField("exTipi", e.target.value.replace(/\D/g, ""))} /></Campo>
             <Campo c={3} rotulo="Escala relevante" dica="indEscala da NF-e."><select className="erp-input" disabled={!form.cest.trim()} title={!form.cest.trim() ? "Escala e CNPJ do fabricante vão no grupo do CEST: sem CEST não saem na nota." : undefined} value={form.relevantScale} onChange={(e) => setField("relevantScale", e.target.value as FormItem["relevantScale"])}><option value="">Não informar</option><option value="SIM">Sim</option><option value="NAO">Não</option></select></Campo>
-            <Campo c={3} rotulo="CNPJ do fabricante" req={form.relevantScale === "NAO"} erro={erroDe("manufacturerCnpj")} dica="Obrigatório quando a escala não é relevante. Só vai na nota com CEST."><input className="erp-input" inputMode="numeric" maxLength={14} disabled={!form.cest.trim()} value={form.manufacturerCnpj} onChange={(e) => setField("manufacturerCnpj", e.target.value.replace(/\D/g, ""))} /></Campo>
+            <Campo c={3} rotulo="CNPJ do fabricante" req={form.relevantScale === "NAO"} erro={erroDe("manufacturerCnpj")} dica="Obrigatório quando a escala não é relevante. Só vai na nota com CEST."><input className="erp-input" maxLength={14} disabled={!form.cest.trim()} value={form.manufacturerCnpj} onChange={(e) => setField("manufacturerCnpj", limparDocumento(e.target.value).slice(0, 14))} /></Campo>
             <Campo c={4} rotulo="Número da FCI" erro={erroDe("fciNumber")}><input className="erp-input" maxLength={36} value={form.fciNumber} onChange={(e) => setField("fciNumber", e.target.value)} /></Campo>
           </Secao>
           {itemEmEdicao && (

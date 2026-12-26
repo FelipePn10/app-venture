@@ -1,3 +1,4 @@
+import { limparDocumento, validateCNPJ } from "@/utils/validation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type Frete, type FretePayload, type TipoRateioFrete, ROTULO_RATEIO,
@@ -100,7 +101,7 @@ export function FretesCompraPanel({ entradas, onFeedback, onAbrirEntrada }: {
 
   function validar(p: FretePayload): string | null {
     if (!p.numero || p.numero <= 0) return "Informe o número do CT-e.";
-    if (p.cnpj_transportadora.replace(/\D/g, "").length !== 14) return "CNPJ da transportadora deve ter 14 dígitos.";
+    if (!validateCNPJ(p.cnpj_transportadora)) return "O CNPJ da transportadora não é válido (14 posições; desde 07/2026 pode ter letras).";
     if (!p.nome_transportadora.trim()) return "Informe o nome da transportadora.";
     if (!(p.valor_frete > 0)) return "Informe o valor do frete.";
     if (p.valor_icms < 0 || p.valor_icms > p.valor_frete) return "ICMS do frete inválido.";
@@ -115,7 +116,7 @@ export function FretesCompraPanel({ entradas, onFeedback, onAbrirEntrada }: {
     if (erro) { onFeedback({ type: "error", message: erro }); return; }
     setBusy(true); onFeedback(null);
     try {
-      const payload = { ...form, cnpj_transportadora: form.cnpj_transportadora.replace(/\D/g, ""), cfop: form.cfop || undefined };
+      const payload = { ...form, cnpj_transportadora: limparDocumento(form.cnpj_transportadora), cfop: form.cfop || undefined };
       const f = sel ? await atualizarFrete(sel.id, payload) : await criarFrete(payload);
       setSel(f); setForm(payloadDoFrete(f)); await recarregar(filtro);
       onFeedback({ type: "success", message: `CT-e ${f.numero} gravado. Custo que vai ao estoque: ${money(f.custo_frete)}.` });

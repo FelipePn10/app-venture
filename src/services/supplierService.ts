@@ -1,3 +1,4 @@
+import { limparDocumento } from "@/utils/validation";
 import { httpClient, parseStr, parseNum, parseBool, currentUserId, unwrapArray, unwrapObject, type Obj } from '@/services/fiscalShared';
 import { downloadBlob } from '@/services/fileDownload';
 
@@ -59,7 +60,20 @@ export interface SupplierDTO {
   last_sefaz_query?: string;
   register_date?: string;
   payment_condition_id?: number;
+  carrier_id?: number;
+  region_id?: number;
   created_by?: string;
+  /** SIMPLES | MEI | NORMAL; vazio mantém o gravado. MEI acompanha o regime. */
+  tax_regime?: string;
+  /** Forma que o título do fornecedor herda quando a nota não informa. */
+  default_payment_method?: string;
+  blocked?: boolean;
+  block_reason?: string;
+  /** TUDO | PEDIDO | RECEBIMENTO | PAGAMENTO */
+  block_scope?: string;
+  /** Situação na Receita na última consulta (ATIVA, BAIXADA, INAPTA…). */
+  registration_status?: string;
+  registration_checked_at?: string;
 }
 
 export interface SupplierTypeDTO {
@@ -79,7 +93,8 @@ export interface EnterpriseLinkDTO {
   id?: number;
   supplier_code?: number;
   enterprise_code: number;
-  financial_account?: number;
+  /** Código contábil do plano de contas (ex.: 2.1.01). */
+  financial_account?: string;
   ipi?: boolean;
   default_invoice_type_id?: number;
   purchase_price_table_id?: number;
@@ -97,6 +112,8 @@ export interface SupplierParametersDTO {
   use_stock_uom?: boolean;
   generic_supplier_code?: number;
   default_due_base_date?: string;
+  /** Dias de antecedência do aviso de documento a vencer (padrão 30). */
+  document_alert_days?: number;
 }
 
 function parseSupplier(raw: unknown): SupplierDTO {
@@ -111,7 +128,8 @@ function parseSupplier(raw: unknown): SupplierDTO {
     document_number: parseStr(o, 'document_number', 'DocumentNumber'),
     state_registration: parseStr(o, 'state_registration', 'StateRegistration') || undefined,
     municipal_registration: parseStr(o, 'municipal_registration', 'MunicipalRegistration') || undefined,
-    supplier_type_code: parseNum(o, 'supplier_type_code', 'supplier_type_id', 'SupplierTypeID') || undefined,
+    // O servidor devolve o ID do tipo (supplier_type_id), não o código.
+    supplier_type_code: parseNum(o, 'supplier_type_code') || undefined,
     freight_type: (parseStr(o, 'freight_type', 'FreightType') || 'CIF') as FreightType,
     icms_contributor: (parseStr(o, 'icms_contributor', 'IcmsContributor') || 'CONTRIBUINTE') as IcmsContributor,
     is_representative: parseBool(o, 'is_representative', 'IsRepresentative'),
@@ -127,6 +145,13 @@ function parseSupplier(raw: unknown): SupplierDTO {
     billing_receipt_status: parseStr(o, 'billing_receipt_status', 'BillingReceiptStatus') || undefined,
     register_date: parseStr(o, 'register_date', 'RegisterDate') || undefined,
     payment_condition_id: parseNum(o, 'payment_condition_id', 'PaymentConditionID') || undefined,
+    tax_regime: parseStr(o, 'tax_regime') || undefined,
+    default_payment_method: parseStr(o, 'default_payment_method') || undefined,
+    blocked: o['blocked'] === true,
+    block_reason: parseStr(o, 'block_reason') || undefined,
+    block_scope: parseStr(o, 'block_scope') || undefined,
+    registration_status: parseStr(o, 'registration_status') || undefined,
+    registration_checked_at: parseStr(o, 'registration_checked_at') || undefined,
   };
 }
 function parseType(raw: unknown): SupplierTypeDTO {
@@ -148,7 +173,7 @@ function parseEnterprise(raw: unknown): EnterpriseLinkDTO {
     id: parseNum(o, 'id', 'ID'),
     supplier_code: parseNum(o, 'supplier_code', 'SupplierCode') || undefined,
     enterprise_code: parseNum(o, 'enterprise_code', 'EnterpriseCode'),
-    financial_account: parseNum(o, 'financial_account', 'FinancialAccount') || undefined,
+    financial_account: parseStr(o, 'financial_account', 'FinancialAccount') || undefined,
     ipi: parseBool(o, 'applies_ipi', 'AppliesIPI'),
     default_invoice_type_id: parseNum(o, 'default_invoice_type_id', 'DefaultInvoiceTypeID') || undefined,
     purchase_price_table_id: parseNum(o, 'purchase_price_table_id', 'PurchasePriceTableID') || undefined,
@@ -168,6 +193,7 @@ function parseParameters(raw: unknown): SupplierParametersDTO {
     use_stock_uom: parseBool(o, 'use_stock_uom', 'UseStockUom'),
     generic_supplier_code: parseNum(o, 'generic_supplier_code', 'GenericSupplierCode') || undefined,
     default_due_base_date: parseStr(o, 'default_due_base_date', 'DefaultDueBaseDate') || undefined,
+    document_alert_days: typeof o['document_alert_days'] === 'number' ? (o['document_alert_days'] as number) : undefined,
   };
 }
 
@@ -186,7 +212,7 @@ export async function getDadosFiscaisDoFornecedor(code: number): Promise<{ docum
   const enderecos = Array.isArray(f.addresses) ? f.addresses as Array<{ uf?: string; is_default?: boolean }> : [];
   const principal = enderecos.find((e) => e.is_default && e.uf) ?? enderecos.find((e) => e.uf);
   return {
-    documento: String(f.document_number ?? "").replace(/\D/g, ""), nome: String(f.name ?? ""), ie: String(f.state_registration ?? ""),
+    documento: limparDocumento(String(f.document_number ?? "")), nome: String(f.name ?? ""), ie: String(f.state_registration ?? ""),
     uf: (principal?.uf ?? "").trim().toUpperCase(), inativo: f.is_active === false,
     condicaoId: parseNum(f, 'payment_condition_id', 'PaymentConditionID') || undefined,
   };
@@ -196,12 +222,15 @@ export async function createSupplier(dto: SupplierDTO): Promise<SupplierDTO> {
   const { data } = await httpClient.post(BASE, { created_by: currentUserId(), ...dto });
   return parseSupplier(data);
 }
-export async function updateSupplier(dto: SupplierDTO): Promise<SupplierDTO> {
+export async function updateSupplier(dto: SupplierDTO): Promise<SupplierDTO & { avisos?: string[] }> {
   const { data } = await httpClient.put(BASE, dto);
-  return parseSupplier(data);
+  const o = unwrapObject(data);
+  // Avisos: o que segue aberto ao inativar (título a pagar, reclamação), sem impedir.
+  return { ...parseSupplier(data), avisos: Array.isArray(o['avisos']) ? (o['avisos'] as string[]) : [] };
 }
-export async function blockSupplier(code: number, reason?: string): Promise<void> {
-  await httpClient.patch(`${BASE}/${code}/block`, { reason: reason ?? '' });
+/** `scope`: o que o bloqueio impede (TUDO, PEDIDO, RECEBIMENTO, PAGAMENTO). */
+export async function blockSupplier(code: number, reason?: string, scope = 'TUDO'): Promise<void> {
+  await httpClient.patch(`${BASE}/${code}/block`, { reason: reason ?? '', scope });
 }
 export async function unblockSupplier(code: number): Promise<void> {
   await httpClient.patch(`${BASE}/${code}/unblock`, {});
@@ -300,4 +329,155 @@ export async function getPurchasingDefaults(code: number, enterpriseCode: number
 export async function exportSuppliers(fmt: 'xlsx' | 'pdf' | 'csv'): Promise<void> {
   const { data } = await httpClient.get(BASE, { params: { format: fmt }, responseType: 'blob' });
   downloadBlob(data as Blob, `fornecedores.${fmt}`);
+}
+
+// ── Contas bancárias e PIX ──
+export interface SupplierBankAccountDTO {
+  id?: number;
+  supplier_code?: number;
+  bank_code?: string;
+  agency?: string;
+  agency_digit?: string;
+  account?: string;
+  account_digit?: string;
+  account_type?: string;
+  holder_name?: string;
+  holder_document?: string;
+  pix_key_type?: string;
+  pix_key?: string;
+  is_default: boolean;
+  /** Incluída ou alterada e ainda não confirmada por outra pessoa: a remessa não paga nela. */
+  awaiting_confirmation?: boolean;
+  changed_at?: string;
+  confirmed_at?: string;
+}
+function parseBankAccount(raw: unknown): SupplierBankAccountDTO {
+  const o = unwrapObject(raw);
+  const s = (k: string) => parseStr(o, k) || undefined;
+  return {
+    id: parseNum(o, 'id'), bank_code: s('bank_code'), agency: s('agency'), agency_digit: s('agency_digit'),
+    account: s('account'), account_digit: s('account_digit'), account_type: s('account_type'),
+    holder_name: s('holder_name'), holder_document: s('holder_document'),
+    pix_key_type: s('pix_key_type'), pix_key: s('pix_key'), is_default: o['is_default'] === true,
+    awaiting_confirmation: o['awaiting_confirmation'] === true, changed_at: s('changed_at'), confirmed_at: s('confirmed_at'),
+  };
+}
+export async function listBankAccounts(code: number): Promise<SupplierBankAccountDTO[]> {
+  const { data } = await httpClient.get(`${BASE}/${code}/bank-accounts`);
+  return unwrapArray(data).map(parseBankAccount);
+}
+export async function saveBankAccount(dto: SupplierBankAccountDTO): Promise<SupplierBankAccountDTO> {
+  const { data } = dto.id ? await httpClient.put(`${BASE}/bank-accounts`, dto) : await httpClient.post(`${BASE}/bank-accounts`, dto);
+  return parseBankAccount(data);
+}
+/** A segunda pessoa (Financeiro, aprovar) confirma a conta incluída ou alterada. */
+export async function confirmBankAccount(id: number): Promise<SupplierBankAccountDTO> {
+  const { data } = await httpClient.post(`${BASE}/bank-accounts/${id}/confirm`);
+  return parseBankAccount(data);
+}
+export async function deactivateBankAccount(id: number): Promise<void> {
+  await httpClient.delete(`${BASE}/bank-accounts/${id}`);
+}
+
+// ── Documentos (certidões, certificações, licenças) ──
+export interface SupplierDocumentDTO {
+  id?: number;
+  supplier_code?: number;
+  doc_type: string;
+  description?: string;
+  number?: string;
+  issued_at?: string;
+  valid_until?: string;
+  arquivo_id?: string;
+  /** Nome do arquivo anexado (só leitura). */
+  arquivo_nome?: string;
+  /** SEM_VALIDADE | VIGENTE | A_VENCER | VENCIDO, calculada pelo servidor. */
+  situacao?: string;
+}
+function parseDocument(raw: unknown): SupplierDocumentDTO {
+  const o = unwrapObject(raw);
+  const s = (k: string) => parseStr(o, k) || undefined;
+  return {
+    id: parseNum(o, 'id'), doc_type: parseStr(o, 'doc_type'), description: s('description'), number: s('number'),
+    issued_at: s('issued_at'), valid_until: s('valid_until'), arquivo_id: s('arquivo_id'), arquivo_nome: s('arquivo_nome'), situacao: s('situacao'),
+  };
+}
+export async function listDocuments(code: number): Promise<SupplierDocumentDTO[]> {
+  const { data } = await httpClient.get(`${BASE}/${code}/documents`);
+  return unwrapArray(data).map(parseDocument);
+}
+export async function saveDocument(dto: SupplierDocumentDTO): Promise<SupplierDocumentDTO> {
+  const { data } = dto.id ? await httpClient.put(`${BASE}/documents`, dto) : await httpClient.post(`${BASE}/documents`, dto);
+  return parseDocument(data);
+}
+export async function deactivateDocument(id: number): Promise<void> {
+  await httpClient.delete(`${BASE}/documents/${id}`);
+}
+/** Endereço do anexo do documento (o download é pelo módulo dono do arquivo). */
+export const urlArquivoDocumento = (id: number) => `${BASE}/documents/${id}/arquivo`;
+
+// ── Histórico do cadastro ──
+export interface SupplierHistoryDTO {
+  id: number;
+  evento: string;
+  campo?: string;
+  antes?: unknown;
+  depois?: unknown;
+  motivo?: string;
+  por_nome?: string;
+  ocorrido_em: string;
+}
+export async function listHistory(code: number, limit = 200): Promise<SupplierHistoryDTO[]> {
+  const { data } = await httpClient.get(`${BASE}/${code}/history`, { params: { limit } });
+  return unwrapArray(data).map((raw) => {
+    const o = unwrapObject(raw);
+    return {
+      id: parseNum(o, 'id'), evento: parseStr(o, 'evento'), campo: parseStr(o, 'campo') || undefined,
+      antes: o['antes'], depois: o['depois'], motivo: parseStr(o, 'motivo') || undefined,
+      por_nome: parseStr(o, 'por_nome') || undefined, ocorrido_em: parseStr(o, 'ocorrido_em'),
+    };
+  });
+}
+
+// ── Pendências do cadastro ──
+export interface PendenciaDTO {
+  codigo: string;
+  /** IMPEDE trava um fluxo (pagamento, nota); AVISA só atrapalha. */
+  nivel: 'IMPEDE' | 'AVISA';
+  mensagem: string;
+  como_resolver: string;
+}
+export interface SaneamentoDTO {
+  code: number;
+  name: string;
+  document_number: string;
+  blocked: boolean;
+  pendencias: PendenciaDTO[];
+}
+function parsePendencia(raw: unknown): PendenciaDTO {
+  const o = unwrapObject(raw);
+  return { codigo: parseStr(o, 'codigo'), nivel: (parseStr(o, 'nivel') || 'AVISA') as PendenciaDTO['nivel'], mensagem: parseStr(o, 'mensagem'), como_resolver: parseStr(o, 'como_resolver') };
+}
+export async function listPendencias(code: number): Promise<PendenciaDTO[]> {
+  const { data } = await httpClient.get(`${BASE}/${code}/pendencias`);
+  return unwrapArray(data).map(parsePendencia);
+}
+/** Fornecedores ativos com pendência; `todos` traz também os que não têm nenhuma. */
+export async function listSaneamento(todos = false): Promise<SaneamentoDTO[]> {
+  const { data } = await httpClient.get(`${BASE}/saneamento`, { params: todos ? { todos: true } : undefined });
+  return unwrapArray(data).map((raw) => {
+    const o = unwrapObject(raw);
+    return {
+      code: parseNum(o, 'code'), name: parseStr(o, 'name'), document_number: parseStr(o, 'document_number'),
+      blocked: o['blocked'] === true, pendencias: Array.isArray(o['pendencias']) ? (o['pendencias'] as unknown[]).map(parsePendencia) : [],
+    };
+  });
+}
+
+// ── Receita ──
+/** Consulta o CNPJ na Receita e grava situação, regime e (se faltar) o endereço. */
+export async function atualizarDaReceita(code: number): Promise<{ fornecedor: SupplierDTO; avisos: string[] }> {
+  const { data } = await httpClient.post(`${BASE}/${code}/receita`, {});
+  const o = unwrapObject(data);
+  return { fornecedor: parseSupplier(o), avisos: Array.isArray(o['avisos']) ? (o['avisos'] as string[]) : [] };
 }

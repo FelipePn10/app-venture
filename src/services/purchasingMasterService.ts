@@ -188,6 +188,11 @@ export async function listItemSuppliers(itemCode: string): Promise<ItemSupplierD
   const { data } = await httpClient.get(`/api/item-suppliers/item/${encodeURIComponent(itemCode)}`);
   return unwrapArray(data).map(parseItemSupplier);
 }
+/** Os itens que o fornecedor fornece (vínculos ativos e não vencidos). */
+export async function listItemSuppliersBySupplier(supplierCode: number): Promise<ItemSupplierDTO[]> {
+  const { data } = await httpClient.get(`/api/item-suppliers/supplier/${supplierCode}`);
+  return unwrapArray(data).map(parseItemSupplier);
+}
 /**
  * Grava o vínculo com os nomes de campo do backend. Código e descrição no
  * fornecedor não vão: o backend mantém o que a NF-e aprendeu.
@@ -275,6 +280,10 @@ export interface ItemSupplierQualityReport {
   notes?: string;
   created_at: string;
   created_by: string;
+  /** CADASTRO (anexado no vínculo, antigo), RECEBIMENTO (doca) ou INSPECAO. */
+  origin?: string;
+  purchase_order_code?: number;
+  lot?: string;
 }
 export async function createItemSupplierQualityReport(id: number, dto: { registered_on: string; status: QualityReportStatus; file_name?: string; content_type?: string; content?: string; notes?: string }): Promise<ItemSupplierQualityReport> {
   const { data } = await httpClient.post(`/api/item-suppliers/${id}/quality-reports`, dto);

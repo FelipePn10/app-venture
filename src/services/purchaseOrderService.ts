@@ -363,6 +363,103 @@ export async function authorizeOrder(code: number): Promise<Obj> {
   const { data } = await httpClient.post(`${BASE}/${code}/authorize`);
   return unwrapObject(data);
 }
+/**
+ * Conferência da doca (VAVR0200): por linha do pedido, o que devia chegar nesta
+ * entrega e o que chegou, na unidade de compra. O servidor lança no estoque o
+ * que está bom e registra falta, excesso, avaria e item errado para o IQF —
+ * tudo junto, ou nada.
+ */
+export type TipoArquivoDaConferencia = 'FOTO' | 'LAUDO' | 'DOCUMENTO';
+export interface ArquivoDaConferencia { arquivo_id: string; tipo: TipoArquivoDaConferencia; legenda?: string }
+export interface ConferenciaDaLinha {
+  purchase_order_item_code: number;
+  expected_qty: number;
+  arrived_qty: number;
+  damaged_qty: number;
+  wrong_item?: boolean;
+  warehouse_id: number;
+  lot?: string;
+  expiration_date?: string;
+  heat_number?: string;
+  certificate?: string;
+  checklist_confirmed?: boolean;
+  notes?: string;
+  files?: ArquivoDaConferencia[];
+}
+export interface DivergenciaConferida { id: number; linha: number; item_code: number; tipo: string; esperado: number; encontrado: number; observacao: string }
+export interface QuantidadeConferida { linha: number; item_code: number; quantidade: number }
+export interface ResultadoDaConferencia {
+  conferencia: number; entradas: number; avisos: string[]; divergencias: DivergenciaConferida[];
+  /** O que a nota já tinha lançado e a doca confirmou. */
+  confirmadas: QuantidadeConferida[];
+  /** O que a nota lançou e não chegou bom: saiu do estoque. */
+  retiradas: QuantidadeConferida[];
+}
+const qtdConferida = (d: unknown): QuantidadeConferida => {
+  const x = unwrapObject(d);
+  return { linha: parseNum(x, 'purchase_order_item_code'), item_code: parseNum(x, 'item_code'), quantidade: parseNum(x, 'quantity') };
+};
+/**
+ * Grava a conferência da doca. A chave identifica esta conferência: repetir o
+ * envio (queda de rede, clique duplo) com a mesma chave não grava duas vezes.
+ */
+export async function conferirRecebimento(code: number, lines: ConferenciaDaLinha[], noticeId: number | undefined, notes: string | undefined, key: string): Promise<ResultadoDaConferencia> {
+  const { data } = await httpClient.post(`${BASE}/${code}/conference`, { lines, notice_id: noticeId, notes, key });
+  const o = unwrapObject(data);
+  const rec = o['receipt'] ? unwrapObject(o['receipt']) : null;
+  return {
+    conferencia: parseNum(o, 'conference_id'),
+    entradas: rec ? unwrapArray(rec['movements']).length : 0,
+    avisos: [...(rec ? unwrapArray(rec['warnings']).map(String) : []), ...unwrapArray(o['warnings']).map(String)],
+    divergencias: unwrapArray(o['divergences']).map((d) => {
+      const x = unwrapObject(d);
+      return { id: parseNum(x, 'id'), linha: parseNum(x, 'purchase_order_item_code'), item_code: parseNum(x, 'item_code'), tipo: parseStr(x, 'divergence_type'),
+        esperado: parseNum(x, 'expected_qty'), encontrado: parseNum(x, 'actual_qty'), observacao: parseStr(x, 'notes') };
+    }),
+    confirmadas: unwrapArray(o['confirmed']).map(qtdConferida),
+    retiradas: unwrapArray(o['removed']).map(qtdConferida),
+  };
+}
+
+/** Pedido que a doca pode conferir (aprovado, com saldo ou com nota sem conferência). */
+/** O que se sabe da chegada do pedido, na ordem em que a doca atende. */
+export type ChegadaDoPedido = 'PORTARIA' | 'NOTA_LANCADA' | 'NFE_EMITIDA' | 'ATRASADO' | 'PREVISTO';
+export const ROTULO_CHEGADA: Record<ChegadaDoPedido, string> = {
+  PORTARIA: 'Chegou', NOTA_LANCADA: 'Nota lançada, falta conferir', NFE_EMITIDA: 'NF-e emitida pelo fornecedor', ATRASADO: 'Atrasado', PREVISTO: 'Previsto',
+};
+export interface PedidoParaConferir {
+  code: number; order_number: number; supplier_code: number; supplier_name: string; status: string;
+  emission_date?: string; delivery_date?: string; awaiting_conference: boolean;
+  arrival: ChegadaDoPedido; arrived_at?: string; supplier_nfe_number?: number; late: boolean;
+}
+export async function listPedidosParaConferir(supplierCode?: number): Promise<PedidoParaConferir[]> {
+  const { data } = await httpClient.get(`${BASE}/para-conferir`, { params: supplierCode ? { supplier_code: supplierCode } : undefined });
+  return unwrapArray(data).map((d) => {
+    const x = unwrapObject(d);
+    return { code: parseNum(x, 'code'), order_number: parseNum(x, 'order_number'), supplier_code: parseNum(x, 'supplier_code'), supplier_name: parseStr(x, 'supplier_name'),
+      status: parseStr(x, 'status'), emission_date: parseStr(x, 'emission_date') || undefined, delivery_date: parseStr(x, 'delivery_date') || undefined,
+      awaiting_conference: Boolean(x['awaiting_conference']),
+      arrival: (parseStr(x, 'arrival') || 'PREVISTO') as ChegadaDoPedido, arrived_at: parseStr(x, 'arrived_at') || undefined,
+      supplier_nfe_number: x['supplier_nfe_number'] != null ? parseNum(x, 'supplier_nfe_number') : undefined, late: Boolean(x['late']) };
+  });
+}
+/** Por linha: saldo a chegar e o que a nota lançou sem conferência da doca. */
+export type OrigemDoAlmoxarifado = 'PEDIDO' | 'ITEM_RECEBIMENTO' | 'ITEM_ESTOQUE';
+export interface LinhaParaConferir {
+  linha: number; saldo: number; pelaNota: number;
+  /** Almoxarifado sugerido: o da linha do pedido; sem ele, o de recebimento do item; sem ele, o de estoque do item. */
+  almox?: number; origemAlmox?: OrigemDoAlmoxarifado; nomeAlmox?: string;
+}
+export async function linhasParaConferir(code: number): Promise<LinhaParaConferir[]> {
+  const { data } = await httpClient.get(`${BASE}/${code}/para-conferir`);
+  return unwrapArray(data).map((d) => {
+    const x = unwrapObject(d);
+    return { linha: parseNum(x, 'purchase_order_item_code'), saldo: parseNum(x, 'open_qty'), pelaNota: parseNum(x, 'awaiting_conference_qty'),
+      almox: x['suggested_warehouse_id'] != null ? parseNum(x, 'suggested_warehouse_id') : undefined,
+      origemAlmox: (parseStr(x, 'suggested_warehouse_source') || undefined) as OrigemDoAlmoxarifado | undefined,
+      nomeAlmox: parseStr(x, 'suggested_warehouse_name') || undefined };
+  });
+}
 export async function receiveOrder(code: number, items: PurchaseReceiptItemDTO[], notes?: string): Promise<Obj> {
   const { data } = await httpClient.post(`${BASE}/${code}/receipts`, { items, notes });
   return unwrapObject(data);
@@ -511,6 +608,38 @@ export async function listOrderInvoices(code: number): Promise<NotaDaLinha[]> {
   }));
 }
 
+// ── Acompanhamento do pedido (chegada, divergências, inspeção, reclamações) ──
+
+export interface AvisoDoPedido { id: number; numero: number; situacao: string; origem: string; nota_fiscal?: string; local?: string; agendado_em?: string; chegou_em?: string }
+export interface DivergenciaDoPedido { id: number; aviso_id?: number; line_code?: number; item?: string; tipo: string; esperada: number; real: number; resolucao: string; conta_no_iqf: boolean; registrada_em: string; resolvida_em?: string; reclamacao?: number; situacao_reclamacao?: string }
+export interface LoteDoPedido { id: number; numero: number; line_code?: number; item?: string; quantidade: number; situacao: string; decisao?: string; aceita: number; rejeitada: number; tratamento?: string; criado_em: string; decidido_em?: string }
+export interface ReclamacaoDoPedido { id: number; numero: number; situacao: string; origem: string; motivo: string; valor_reclamado: number; valor_recuperado: number; forma?: string; prazo_resposta?: string }
+export interface AcompanhamentoDoPedido { avisos: AvisoDoPedido[]; divergencias: DivergenciaDoPedido[]; lotes: LoteDoPedido[]; reclamacoes: ReclamacaoDoPedido[] }
+
+const lista = (o: Obj, k: string): Obj[] => (Array.isArray(o[k]) ? (o[k] as unknown[]).map(unwrapObject) : []);
+const opc = (o: Obj, k: string): string | undefined => parseStr(o, k) || undefined;
+const opn = (o: Obj, k: string): number | undefined => parseNum(o, k) || undefined;
+
+/** O que aconteceu com o pedido além da nota: o histórico que o comprador consulta. */
+export async function getOrderHistory(code: number): Promise<AcompanhamentoDoPedido> {
+  const { data } = await httpClient.get(`${BASE}/${code}/historico`);
+  const o = unwrapObject(data);
+  return {
+    avisos: lista(o, 'avisos').map((a) => ({ id: parseNum(a, 'id'), numero: parseNum(a, 'numero'), situacao: parseStr(a, 'situacao'), origem: parseStr(a, 'origem'),
+      nota_fiscal: opc(a, 'nota_fiscal'), local: opc(a, 'local'), agendado_em: opc(a, 'agendado_em'), chegou_em: opc(a, 'chegou_em') })),
+    divergencias: lista(o, 'divergencias').map((d) => ({ id: parseNum(d, 'id'), aviso_id: opn(d, 'aviso_id'), line_code: opn(d, 'line_code'), item: opc(d, 'item'),
+      tipo: parseStr(d, 'tipo'), esperada: parseNum(d, 'esperada'), real: parseNum(d, 'real'), resolucao: parseStr(d, 'resolucao'),
+      conta_no_iqf: d['conta_no_iqf'] === true, registrada_em: parseStr(d, 'registrada_em'), resolvida_em: opc(d, 'resolvida_em'),
+      reclamacao: opn(d, 'reclamacao'), situacao_reclamacao: opc(d, 'situacao_reclamacao') })),
+    lotes: lista(o, 'lotes').map((l) => ({ id: parseNum(l, 'id'), numero: parseNum(l, 'numero'), line_code: opn(l, 'line_code'), item: opc(l, 'item'),
+      quantidade: parseNum(l, 'quantidade'), situacao: parseStr(l, 'situacao'), decisao: opc(l, 'decisao'), aceita: parseNum(l, 'aceita'), rejeitada: parseNum(l, 'rejeitada'),
+      tratamento: opc(l, 'tratamento'), criado_em: parseStr(l, 'criado_em'), decidido_em: opc(l, 'decidido_em') })),
+    reclamacoes: lista(o, 'reclamacoes').map((r) => ({ id: parseNum(r, 'id'), numero: parseNum(r, 'numero'), situacao: parseStr(r, 'situacao'), origem: parseStr(r, 'origem'),
+      motivo: parseStr(r, 'motivo'), valor_reclamado: parseNum(r, 'valor_reclamado'), valor_recuperado: parseNum(r, 'valor_recuperado'),
+      forma: opc(r, 'forma'), prazo_resposta: opc(r, 'prazo_resposta') })),
+  };
+}
+
 // ── Previsão de pagamentos ──
 
 export interface ParcelaPrevista {
@@ -567,3 +696,9 @@ export async function sendOrderWhatsApp(code: number, para: string[], mensagem?:
   const { data } = await httpClient.post(`${BASE}/${code}/enviar-whatsapp`, { para, mensagem: mensagem ?? '' });
   return parseEnvio(unwrapObject(data));
 }
+
+/** Nome da situação do pedido de compra, igual ao da VPDC0200. */
+export const SITUACAO_DO_PEDIDO: Record<string, string> = {
+  DRAFT: "Rascunho", REQUESTED: "Aguardando aprovação", PENDING: "Pendente", BLOCKED: "Bloqueado por alçada",
+  APPROVED: "Aprovado", PARTIAL: "Atendido em parte", RECEIVED: "Recebido", CANCELLED: "Cancelado", CLOSED: "Encerrado",
+};

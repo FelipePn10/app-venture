@@ -10,7 +10,7 @@ import { errMessage } from "@/services/fiscalShared";
 import { getItem } from "@/services/itemService";
 import { UFS, UF_NAMES } from "@/services/taxTableService";
 import { documentoComMascara } from "@/utils/documentoFiscal";
-import { validateCNPJOrCPF } from "@/utils/validation";
+import { validateCNPJOrCPF, limparDocumento } from "@/utils/validation";
 import { LookupField } from "@/components/ui/LookupField";
 import { loadItems, loadSuppliers, loadChartOfAccounts, loadFinancialCostCenters, loadEntryOperations, loadWarehouses } from "@/services/lookups";
 import { paraCentavos, deCentavos } from "./entradaRateio";
@@ -238,11 +238,11 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
 
   /** Sem cadastro: quem já é fornecedor é oferecido, senão o contas a pagar nasce sem vínculo; o resto vem da Receita. */
   async function buscarPorCnpj() {
-    const d = digitos(cnpj);
+    const d = limparDocumento(cnpj);
     if (!validateCNPJOrCPF(d)) { setErro("O CNPJ ou CPF do emitente não é válido: confira os dígitos."); return; }
     setBusy(true); setAviso(""); setErro(""); setJaCadastrado(null);
     try {
-      const cadastrado = (await listSuppliers(false)).find((s) => digitos(s.document_number || "") === d);
+      const cadastrado = (await listSuppliers(false)).find((s) => limparDocumento(s.document_number || "") === d);
       if (cadastrado?.code) setJaCadastrado({ code: cadastrado.code, nome: cadastrado.name });
       if (d.length !== 14) return;
       try {
@@ -259,13 +259,13 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
 
   /** Colada a chave, número, série, modelo e CNPJ não são digitados de novo. */
   function mudarChave(texto: string) {
-    const d = digitos(texto).slice(0, 44);
+    const d = limparDocumento(texto).slice(0, 44);
     setChave(d); setErro("");
     const lida = lerChaveNFe(d);
     if (!lida) return;
     setNumero(lida.numero); setSerie(lida.serie);
     if (MODELOS.some((m) => m.value === lida.modelo)) setModelo(lida.modelo);
-    if (modo === "avulso" && !digitos(cnpj)) setCnpj(lida.cnpj);
+    if (modo === "avulso" && !limparDocumento(cnpj)) setCnpj(lida.cnpj);
   }
 
   function setLinha(uid: number, patch: Partial<Linha>) {
@@ -353,7 +353,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
 
   /** Primeiro problema, em português e apontando a linha. */
   function conferir(): string {
-    const doc = digitos(cnpj);
+    const doc = limparDocumento(cnpj);
     if (modo === "cadastro" && !supplierCode) return "Escolha o fornecedor da nota.";
     if (!doc) return "Informe o CNPJ ou CPF do emitente.";
     if (!validateCNPJOrCPF(doc)) return modo === "cadastro"
@@ -404,7 +404,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
       const d = await criarEntradaManual({
         chave_acesso: chave || undefined,
         numero_nf: numero, serie: serie.trim() || "1", modelo, data_emissao: emissao, data_entrada: entrada,
-        supplier_code: supplierCode, cnpj_emitente: digitos(cnpj), razao_social_emitente: razao.trim(), ie_emitente: ie.trim() || undefined, uf_emitente: uf,
+        supplier_code: supplierCode, cnpj_emitente: limparDocumento(cnpj), razao_social_emitente: razao.trim(), ie_emitente: ie.trim() || undefined, uf_emitente: uf,
         valor_produtos: produtos, valor_frete: frete, valor_seguro: seguro, valor_desconto: desconto, valor_icms_st: icmsSt, valor_outras: outras,
         valor_ipi: ipi, valor_icms: icms, valor_pis: 0, valor_cofins: 0, valor_total: total, tipo_documento: "NFE",
         entry_operation_code: opNota, ...(temRetencao ? retencoes : {}),
@@ -432,7 +432,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
     finally { setBusy(false); }
   }
 
-  const documentoValido = validateCNPJOrCPF(digitos(cnpj));
+  const documentoValido = validateCNPJOrCPF(limparDocumento(cnpj));
   const seletorDeUf = (
     <div className="erp-field erp-c2"><label className="erp-label erp-req" htmlFor="ent-uf">UF</label>
       <select id="ent-uf" className="erp-input" value={uf} onChange={(e) => { setUf(e.target.value); setErro(""); }}>
@@ -464,7 +464,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
                   <div className="erp-field erp-c12">
                     <dl className="erp-dados">
                       <dt>Razão social</dt><dd>{razao}</dd>
-                      <dt>{digitos(cnpj).length === 11 ? "CPF" : "CNPJ"}</dt><dd>{documentoComMascara(cnpj)}</dd>
+                      <dt>{limparDocumento(cnpj).length === 11 ? "CPF" : "CNPJ"}</dt><dd>{documentoComMascara(cnpj)}</dd>
                       <dt>Inscrição estadual</dt><dd>{ie || "Não informada"}</dd>
                       {uf && <><dt>UF</dt><dd>{uf}</dd></>}
                     </dl>
@@ -482,7 +482,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
           ) : (
             <>
               <div className="erp-field erp-c4"><label className="erp-label erp-req" htmlFor="ent-doc">CNPJ/CPF</label>
-                <input id="ent-doc" className="erp-input" inputMode="numeric" value={cnpj} onChange={(e) => { setCnpj(e.target.value); setJaCadastrado(null); setErro(""); }}
+                <input id="ent-doc" className="erp-input" value={cnpj} onChange={(e) => { setCnpj(e.target.value); setJaCadastrado(null); setErro(""); }}
                   onKeyDown={(e) => { if (e.key === "Enter") void buscarPorCnpj(); }} />
                 {cnpj.trim() && !documentoValido && <span className="erp-field-hint" style={{ color: "var(--v-err)" }}>Documento inválido: confira os dígitos.</span>}</div>
               <div className="erp-field erp-c2" style={{ alignSelf: "end" }}><button type="button" className="erp-btn" onClick={() => void buscarPorCnpj()} disabled={busy}>Buscar</button></div>
@@ -507,7 +507,7 @@ export function EntradaManualForm({ onCriada, onFeedback, onCancelar }: Props): 
         <div className="erp-fieldset-head">Nota</div>
         <div className="erp-fieldset-body">
           <div className="erp-field erp-c6"><label className="erp-label" htmlFor="ent-chave">Chave de acesso</label>
-            <input id="ent-chave" className="erp-input" inputMode="numeric" value={chave} onChange={(e) => mudarChave(e.target.value)} />
+            <input id="ent-chave" className="erp-input" value={chave} onChange={(e) => mudarChave(e.target.value)} />
             <span className="erp-hint">Opcional. Colada a chave, número, série e modelo se preenchem sozinhos.</span></div>
           <div className="erp-field erp-c2"><label className="erp-label erp-req" htmlFor="ent-numero">Número</label>
             <input id="ent-numero" className="erp-input num" type="number" min={1} value={numero || ""} onChange={(e) => { setNumero(Number(e.target.value)); setErro(""); }} /></div>

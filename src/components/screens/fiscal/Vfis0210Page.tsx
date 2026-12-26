@@ -1,3 +1,5 @@
+import { documentoComMascara } from "@/utils/documentoFiscal";
+import { limparDocumento } from "@/utils/validation";
 import { PrintButton } from "@/components/ui/PrintButton";
 import { imprimirEspelhoEntrada } from "@/services/impressaoService";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
@@ -38,7 +40,7 @@ type Mode = "list" | "doc" | "manual" | "chave" | "recebidas" | "fretes";
 
 const money = (n?: number) => (n ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dataBR = (iso?: string) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
-const cnpjFmt = (d: string) => (d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d);
+const cnpjFmt = (d: string) => documentoComMascara(d);
 
 function statusEntradaPill(status: string): JSX.Element {
   const s = (status || "").toUpperCase();
@@ -110,7 +112,7 @@ export function Vfis0210Page(): JSX.Element {
   }
 
   async function importarChave() {
-    const chave = accessKey.replace(/\D/g, "");
+    const chave = limparDocumento(accessKey);
     if (chave.length !== 44) { setFeedback({ type: "error", message: "A chave de acesso deve ter exatamente 44 dígitos." }); return; }
     setBusy(true); setFeedback(null);
     try {
@@ -146,7 +148,7 @@ export function Vfis0210Page(): JSX.Element {
     return list.filter((nf) => {
       if (filtroStatus && (nf.status || "").toUpperCase() !== filtroStatus) return false;
       if (!q) return true;
-      return String(nf.numero_nf).includes(q) || nf.razao_social_emitente.toLowerCase().includes(q) || nf.cnpj_emitente.includes(q.replace(/\D/g, "") || "§");
+      return String(nf.numero_nf).includes(q) || nf.razao_social_emitente.toLowerCase().includes(q) || (/\d/.test(q) && limparDocumento(nf.cnpj_emitente).includes(limparDocumento(q)));
     });
   }, [list, filtro, filtroStatus]);
 
@@ -295,7 +297,7 @@ export function Vfis0210Page(): JSX.Element {
                       placeholder="4126 1012 3456 7800 0190 5500 1000 0123 4510 0012 3459"
                       onChange={(e) => setAccessKey(e.target.value.replace(/[^\d ]/g, ""))}
                       onKeyDown={(e) => { if (e.key === "Enter") void importarChave(); }} />
-                    <span className="erp-field-hint">{accessKey.replace(/\D/g, "").length}/44 dígitos. Requer o token da Focus NF-e (VFIS0100) e a manifestação do destinatário ativa.</span>
+                    <span className="erp-field-hint">{limparDocumento(accessKey).length}/44 posições. Requer o token da Focus NF-e (VFIS0100) e a manifestação do destinatário ativa.</span>
                   </div>
                 </div>
               </div>

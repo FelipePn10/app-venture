@@ -45,7 +45,7 @@ function fmt(v: unknown): string {
 /**
  * Substitui `cliente_id`/`fornecedor_id` pelo NOME correspondente (mantendo a
  * posição da coluna). Usado nos relatórios de aging detalhado (R09/R10), que o
- * backend devolve apenas com o ID.
+ * backend devolve apenas com o código.
  */
 async function enrichEntityNames(rows: ReportRow[]): Promise<ReportRow[]> {
   const hasCustomer = rows.some((r) => "cliente_id" in r);

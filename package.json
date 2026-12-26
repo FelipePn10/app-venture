@@ -44,6 +44,8 @@
     "test:rateio-entrada": "node scripts/test-rateio-entrada.mjs",
     "test:plano-parcelas": "node scripts/test-plano-parcelas.mjs",
     "test:nome-cliente": "node scripts/test-nome-cliente.mjs",
+    "test:fornecedor-formato": "node scripts/test-fornecedor-formato.mjs",
+    "test:cnpj-alfanumerico": "node scripts/test-cnpj-alfanumerico.mjs",
     "test:vencimento-credito": "node scripts/test-vencimento-credito.mjs",
     "test:chave-nfe": "node scripts/test-chave-nfe.mjs",
     "test:trava-acao": "node scripts/test-trava-acao.mjs",

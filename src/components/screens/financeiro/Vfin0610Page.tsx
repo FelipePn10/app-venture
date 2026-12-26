@@ -1,3 +1,4 @@
+import { limparDocumento } from "@/utils/validation";
 import { RetornoCnabAba } from "./RetornoCnabAba";
 import { downloadBlob } from "@/services/fileDownload";
 import { PagamentosBancoAba } from "./PagamentosBancoAba";
@@ -57,7 +58,7 @@ export function Vfin0610Page(): JSX.Element {
       try {
         // Identificação da empresa (leitura livre): o Financeiro não precisa do módulo Fiscal.
         const [c, ident, abertos] = await Promise.all([listContasBancarias(), getIdentificacao(), listContasReceber({ status: "PENDENTE" })]);
-        setContas(c); setEmpresa({ cnpj: digitos(ident?.dados.cnpj ?? ""), nome: ident?.dados.razao_social ?? "" });
+        setContas(c); setEmpresa({ cnpj: limparDocumento(ident?.dados.cnpj ?? ""), nome: ident?.dados.razao_social ?? "" });
         setTitulos(abertos.filter((t) => t.cliente_id && saldoContaReceber(t) > 0));
       } catch (e) { setTitulos([]); setFeedback({ type: "error", message: errMessage(e, "Não foi possível carregar os dados da remessa.") }); }
     })();
@@ -96,8 +97,8 @@ export function Vfin0610Page(): JSX.Element {
         if (falta.length) throw new Error(`O cliente ${c.nome} (título ${t.numero_documento}) está sem ${falta.join(", ")} no cadastro. Complete em VCLI0100 e gere de novo.`);
         return {
           conta_receber_id: t.id, nosso_numero: String(t.id), numero_documento: t.numero_documento, vencimento: t.data_vencimento.slice(0, 10), valor: saldoContaReceber(t),
-          emissao: (t.data_emissao ?? t.data_vencimento).slice(0, 10), sacado_nome: c.nome, sacado_tipo: digitos(c.documento).length === 11 ? 1 : 2,
-          sacado_documento: digitos(c.documento), sacado_endereco: [e!.logradouro, e!.numero].filter(Boolean).join(" "), sacado_bairro: e!.bairro,
+          emissao: (t.data_emissao ?? t.data_vencimento).slice(0, 10), sacado_nome: c.nome, sacado_tipo: limparDocumento(c.documento).length === 11 ? 1 : 2,
+          sacado_documento: limparDocumento(c.documento), sacado_endereco: [e!.logradouro, e!.numero].filter(Boolean).join(" "), sacado_bairro: e!.bairro,
           sacado_cidade: e!.municipio, sacado_uf: e!.uf, sacado_cep: digitos(e!.cep),
         };
       });
