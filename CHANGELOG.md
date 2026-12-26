@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## [v1.19.40] — 2026-12-26
+
+## Novidades
+- **Cadastro de fornecedor (VSUP0500)**: tela em abas, com CNPJ conferido na Receita, documentos com validade, bloqueio por compras, recebimento ou pagamento, pendências e histórico de alterações.
+- **Contas bancárias e PIX do fornecedor**: conta nova ou alterada só vale depois de confirmada por outra pessoa do financeiro.
+- **Solicitação, cotação e pedido de compra**: cada quantidade é comprada uma vez só, e o pedido cancelado devolve o saldo à solicitação.
+- **Contrato de fornecimento (VCON0200)**: saldo por item, pedido ou título gerado no dia útil combinado, renovação e reajuste pelo índice.
+- **Conferência da chegada (VAVR0200)**: fila do recebimento, conferência com fotos e laudo, divergências registradas sozinhas e reclamação ao fornecedor em PDF.
+- **Reclamações ao fornecedor (VATC0320)**, **Lotes de inspeção (VINS0300)** e **Metrologia (VINS0600)** ligados à chegada do material.
+- **Avaliação de fornecedores (VAVF0300)**: IQF por recebimento, com classe A, B, C ou D que vale na aprovação do pedido.
+- **Contas a pagar (VFIN0200)**: regra opcional para que outra pessoa aprove o título lançado à mão.
+
 ## [v1.19.38] — 2026-12-22
 
 ## Novidades
