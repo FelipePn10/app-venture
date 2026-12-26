@@ -19,7 +19,7 @@ check('horizonte da manutenção vai na query, não no corpo',
   /params: \{ horizon_days: horizonDays \}/.test(read('src/services/preventiveMaintenanceService.ts')));
 check('geração de lote usa lot_mask_id', /lot_mask_id: maskId/.test(read('src/services/lotMaskService.ts')));
 check('vencimento do fornecedor usa payment_condition_id',
-  /payment_condition_id: dueForm\.payment_condition_code/.test(read('src/components/screens/suprimento/Vsup0500Page.tsx')));
+  /payment_condition_id: venc\.payment_condition_id/.test(read('src/components/screens/suprimento/fornecedor/AbaCompras.tsx')));
 
 // ── Tipo de nota fiscal (VFIS0305) ─────────────────────────────────────────
 // A tela mostra só os campos que o cálculo usa. Os sem efeito saíram do banco
